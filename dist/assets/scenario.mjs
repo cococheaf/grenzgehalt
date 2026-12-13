@@ -1,10 +1,10 @@
-import { planningDefaults, foreignPlanningKeys, estimatedSwissPension, suggestedLocalPremium, liPublicWithholding } from './planning.mjs?v=4.25.0';
-import { TAX, taxForYear, calculationNotes } from './tax-data.mjs?v=4.25.0';
-import { parseNumber } from './numbers.mjs?v=4.25.0';
-import { calculateLI, calculateCH, calculateAT, round } from './calculator.mjs?v=4.25.0';
-import { CANTONS, swissAnnualSource } from './swiss.mjs?v=4.25.0';
+import { planningDefaults, foreignPlanningKeys, estimatedSwissPension, suggestedLocalPremium, liPublicWithholding } from './planning.mjs?v=4.26.0';
+import { TAX, taxForYear, calculationNotes } from './tax-data.mjs?v=4.26.0';
+import { parseNumber } from './numbers.mjs?v=4.26.0';
+import { calculateLI, calculateCH, calculateAT, round } from './calculator.mjs?v=4.26.0';
+import { CANTONS, swissAnnualSource } from './swiss.mjs?v=4.26.0';
 export const COUNTRIES=Object.freeze({li:{name:'Liechtenstein',code:'LI'},ch:{name:'Schweiz',code:'CH'}});
-export const MODEL=Object.freeze({version:'2027.1',pension:.065,pensionEntry:14700,nbu:1,ktg:.5,health:TAX.healthMonthly,subsidy:TAX.li.healthEmployerMonthly,chPensionEntry:22680});
+export const MODEL=Object.freeze({version:'2027.2',pension:.065,pensionEntry:14700,nbu:1,ktg:.5,health:TAX.healthMonthly,subsidy:TAX.li.healthEmployerMonthly,chPensionEntry:22680});
 export const defaults=Object.freeze({
   ...planningDefaults,taxYear:'2026',atEmployment:'new',
   calculatorCountry:'li',comparisonCountry:'at',foreignCountry:'li',healthType:'oegk',privateMonthly:'',privateDeductible:'',chCanton:'SG',chTariff:'A',chChildren:'0',chChurch:false,
@@ -137,7 +137,7 @@ export function readInputs(original,{swissData,scope='both'}={}){
   const pension=ch
     ? (raw.pensionAge==='standard'&&!resident ? (annual>TAX.swissPension.entry?round(annual*MODEL.pension):0)
       : estimatedSwissPension(annual,raw.pensionAge==='standard'?'ch35':raw.pensionAge,TAX.year))
-    : (annual>=MODEL.pensionEntry&&!liYouth?round(annual*MODEL.pension):0);
+    : (annual>=TAX.li.pensionEntry&&!liYouth?round(annual*MODEL.pension):0);
   const automatic={pension,nbuAnnual:round(Math.min(gross,148200)*MODEL.nbu/100),ktgAnnual:round(Math.min(gross,148200)*MODEL.ktg/100),health,healthSubsidy:ch?0:round(TAX.li.healthEmployerMonthly*n.liWorkload/100*(liYouth?.5:1)),special:annual*(Number(raw.liPayments)-12)/Number(raw.liPayments),sourceAnnual:publicLI?liPublicWithholding(gross,raw.liCivil):0,otherAnnual:0};
   const applied={...automatic},sources={};let ownCount=privateHealth?1:0;
   for(const field of Object.keys(EXACT_FIELDS)){

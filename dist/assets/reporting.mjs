@@ -1,7 +1,7 @@
-import { taxForYear } from './tax-data.mjs?v=4.25.0';
-import { WORK_COUNTRIES } from './country-workspace.mjs?v=4.25.0';
-import { annualBudgetParts,selectedPayment } from './payment-plan.mjs?v=4.25.0';
-import { round } from './calculator.mjs?v=4.25.0';
+import { taxForYear } from './tax-data.mjs?v=4.26.0';
+import { WORK_COUNTRIES } from './country-workspace.mjs?v=4.26.0';
+import { annualBudgetParts,selectedPayment } from './payment-plan.mjs?v=4.26.0';
+import { round } from './calculator.mjs?v=4.26.0';
 
 const nf=new Intl.NumberFormat('de-AT',{minimumFractionDigits:2,maximumFractionDigits:2});
 const esc=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -25,7 +25,7 @@ function countryReport(job){
  const budget=[row('Arbeitgeberauszahlung in EUR',v.payout),...(!at?[row(health,-v.health),...(!noAT?[row('AT-Steuerrücklage',-v.reserve)]:[]),...(present(v.localTax)?[row('Schweizer Steuerrücklage',-v.localTax)]:[])]:[]),...(present(v.supplement)?[row('Private Zusatzversicherung',-v.supplement)]:[]),...(present(v.extraCosts)?[row('Eigene laufende Kosten',-v.extraCosts)]:[]),...(present(v.familyCash)?[row('Familienzulage / Differenzausgleich',v.familyCash)]:[]),...(present(v.parking)?[row('Parkplatzkosten',-v.parking)]:[]),...(present(v.assessmentRelief)?[row('Geschätzte Entlastung aus Veranlagung',v.assessmentRelief)]:[]),row('Verfügbares Budget',v.available)];
  const tax=at?[row('Laufende Bemessungsgrundlage',v.taxable),row('Laufende Lohnsteuer',v.regularTax),row('Steuer auf Sonderzahlungen',v.specialTax)]:noAT?[row(job.result.resident?'Schweizer Steuer in EUR':'Liechtensteiner Steuer in EUR',v.tax)]:[row('Bemessungsgrundlage',v.taxable),row('Steuer laufend',v.regularTax),row('Steuer auf Sonderzahlungen',v.specialTax),row('Anrechnung Quellensteuer',-v.sourceCredit),row('Verbleibende AT-Rücklage',v.reserve)];
  const c=v.contributions,contributions=at?[]:[row(country==='ch'?'AHV / IV / EO':'AHV / IV',c.ahv+c.iv+(c.eo||0)),...(country==='li'?[row('FAK · Arbeitnehmer',c.fak)]:[]),row('ALV',c.alv),...(country==='ch'?[row('Kantonale Beiträge',c.regional),row('Weitere Pflichtabgaben',c.other)]:[]),row('NBU',c.nbu),row('KTG',c.ktg),row('PK · Arbeitnehmer',c.pension)];
- const basis=[{label:'Vertragsbrutto / Jahr',value:nf.format(at?plan.annual.salaryGross:(inputs.li.contractAnnual??inputs.li.annual))+' '+meta.currency},{label:'Gehaltszahlungen / Jahr',value:String(timeline.payments)},{label:'Krankenversicherung',value:at?'ÖGK in Sozialversicherung':health},...(country==='ch'?[{label:job.result?.resident?'Wohnkanton / Tarif':'Arbeitskanton / Tarif',value:inputs.raw.chCanton+' / '+(inputs.sourceQuote?.code||inputs.raw.chTariff)}]:[])];
+ const basis=[{label:'Vertragsbrutto / Jahr',value:nf.format(at?plan.annual.salaryGross:(inputs.li.contractAnnual??inputs.li.annual))+' '+meta.currency},{label:'Gehaltszahlungen / Jahr',value:String(timeline.payments)},{label:'Krankenversicherung',value:at?'ÖGK in Sozialversicherung':health},...(country==='ch'?[{label:job.result?.resident?'Wohnkanton / Tarif':'Arbeitskanton / Tarif',value:inputs.raw.chCanton+' / '+(inputs.sourceQuote?.code||inputs.raw.chTariff)+' · '+(inputs.sourceQuote?.year||inputs.raw.taxYear)}]:[])];
  return {country,...meta,period,periodLabel,regular:plan.regular.available,annual:plan.annual.available,parts:annualBudgetParts(plan),extras:plan.extras.map(r=>({id:r.id,label:r.label,available:r.available,gross:at?r.salaryGross:r.grossCHF,social:at?r.social:r.socialCHF,tax:at?r.tax:r.sourceCHF,reserve:r.reserve,payout:r.payout})),native,budget,tax,contributions,basis,fx:at?null:inputs.li.fx};
 }
 // Presentation consumes completed budgets and native ledgers; no tax calculation

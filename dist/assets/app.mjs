@@ -1,22 +1,22 @@
-import { buildReport, renderReport, renderOverviewTable, renderLedgerTable, reportCsv } from './reporting.mjs?v=4.25.0';
-import { WORK_COUNTRIES, comparisonCountries, selectedCountries, switchPrimary, restoreCountryProfiles, countryInputs, calculateCountry, pairSummary, buildCountryComparison } from './country-workspace.mjs?v=4.25.0';
-import { buildComparisonTimeline } from './comparison-timeline.mjs?v=4.25.0';
-import { buildSalaryTimeline, buildAustrianTimeline, MONTHS, PAYDAY_NOTE } from './salary-timeline.mjs?v=4.25.0';
-import { OPTIONAL_FIELDS, optionalValues, hasOptionalValues, withoutOptionalValues } from './input-options.mjs?v=4.25.0';
-import { createRateController, FX_CACHE_KEY } from './exchange-rate.mjs?v=4.25.0';
-import { parseNumber } from './numbers.mjs?v=4.25.0';
-import { round, tariff } from './calculator.mjs?v=4.25.0';
-import { taxForYear, SOURCES, SOURCES_2027 } from './tax-data.mjs?v=4.25.0';
-import { MODEL, COUNTRIES, EXACT_FIELDS, PROFILE_KEYS, exactFieldMeta, exactDisplayValue, exactFieldActive, profileFrom, sanitizeProfiles, defaults, annualGross, convertGross, mergePayrollInputs, readInputs, readSnapshotInputs, sanitizeState, calculateScenario } from './scenario.mjs?v=4.25.0';
-import { liechtensteinPayslip, PAYSLIP_NOTE } from './payslip.mjs?v=4.25.0';
-import { CANTONS, decodeSwissTariff } from './swiss.mjs?v=4.25.0';
-import { displayPeriod, oppositePeriod } from './period.mjs?v=4.25.0';
-import { buildPaymentPlans, selectedPayment, paymentDifference, comparisonSummary, annualBudgetParts, PAYMENT_NOTE } from './payment-plan.mjs?v=4.25.0';
+import { buildReport, renderReport, renderOverviewTable, renderLedgerTable, reportCsv } from './reporting.mjs?v=4.26.0';
+import { WORK_COUNTRIES, comparisonCountries, selectedCountries, switchPrimary, restoreCountryProfiles, countryInputs, calculateCountry, pairSummary, buildCountryComparison } from './country-workspace.mjs?v=4.26.0';
+import { buildComparisonTimeline } from './comparison-timeline.mjs?v=4.26.0';
+import { buildSalaryTimeline, buildAustrianTimeline, MONTHS, PAYDAY_NOTE } from './salary-timeline.mjs?v=4.26.0';
+import { OPTIONAL_FIELDS, optionalValues, hasOptionalValues, withoutOptionalValues } from './input-options.mjs?v=4.26.0';
+import { createRateController, FX_CACHE_KEY } from './exchange-rate.mjs?v=4.26.0';
+import { parseNumber } from './numbers.mjs?v=4.26.0';
+import { round, tariff } from './calculator.mjs?v=4.26.0';
+import { taxForYear, swissTariffYear, SOURCES, SOURCES_2027 } from './tax-data.mjs?v=4.26.0';
+import { MODEL, COUNTRIES, EXACT_FIELDS, PROFILE_KEYS, exactFieldMeta, exactDisplayValue, exactFieldActive, profileFrom, sanitizeProfiles, defaults, annualGross, convertGross, mergePayrollInputs, readInputs, readSnapshotInputs, sanitizeState, calculateScenario } from './scenario.mjs?v=4.26.0';
+import { liechtensteinPayslip, PAYSLIP_NOTE } from './payslip.mjs?v=4.26.0';
+import { CANTONS, decodeSwissTariff } from './swiss.mjs?v=4.26.0';
+import { displayPeriod, oppositePeriod } from './period.mjs?v=4.26.0';
+import { buildPaymentPlans, selectedPayment, paymentDifference, comparisonSummary, annualBudgetParts, PAYMENT_NOTE } from './payment-plan.mjs?v=4.26.0';
 
-import { liFamilyEstimate, suggestedLocalPremium } from './planning.mjs?v=4.25.0';
-import { shareHash, readShareHash } from './share.mjs?v=4.25.0';
+import { liFamilyEstimate, suggestedLocalPremium } from './planning.mjs?v=4.26.0';
+import { shareHash, readShareHash } from './share.mjs?v=4.26.0';
 
-const APP_VERSION='4.25.0';
+const APP_VERSION='4.26.0';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const form=$('#calculator-form'), result=$('#result-content');
 const integer=new Intl.NumberFormat('de-AT',{maximumFractionDigits:0});
@@ -95,11 +95,14 @@ function jobDetails(country){
  const taxTitle=job.result.resident?'Schweizer Steuermodell':job.result.publicLI?'Besteuerung in Liechtenstein nach Art. 19':'Österreichische Steuerplanung';
  return `<p class="ledger-period">${esc(c.name)} · ${c.periodLabel}</p><div class="ledger-grid"><section data-ledger="payout"><h4>1. Auszahlung · ${c.currency}</h4>${renderLedgerTable(c.native,c.currency,{totalLast:true,explain})}</section><section data-ledger="available"><h4>2. Verfügbar · EUR</h4>${renderLedgerTable(c.budget,'EUR',{totalLast:true,explain})}</section></div>${c.fx?`<p class="table-note">CHF-Auszahlung × ${c.fx.toLocaleString('de-AT',{maximumFractionDigits:8})} = Auszahlung in EUR. Rücklage und EUR-Kosten folgen danach.</p>`:''}${c.contributions.length?`<details class="result-details native-fees"><summary>Lohnabzüge einzeln<span aria-hidden="true">+</span></summary><div class="details-body">${renderLedgerTable(c.contributions,c.currency,{explain})}<p class="table-note">${job.inputs.ownCount?'Bekannte eigene Angaben ergänzen die Modellwerte.':'PK, NBU und KTG sind geschätzt.'}</p></div></details>`:''}${country==='at'?withJob(country,()=>atDetail()):`<details class="result-details foreign-detail"><summary>${taxTitle}<span aria-hidden="true">+</span></summary><div class="details-body">${renderLedgerTable(c.tax,'EUR',{totalLast:true,explain})}<p class="table-note">Die Jahresveranlagung bleibt maßgebend. Sonderzahlungen und ein etwaiger Jahresabgleich sind im Jahresbudget enthalten.</p></div></details>`}<button type="button" class="text-button" data-view="method">Annahmen & Quellen ↗</button>`;
 }
-async function ensureSwissTariff(canton){
+const swissCacheKey=(canton,year)=>swissTariffYear(year,canton)+':'+canton;
+const cachedSwissTariff=raw=>swissCache.get(swissCacheKey(raw.chCanton,Number(raw.taxYear)));
+async function ensureSwissTariff(canton,year=Number(rawState().taxYear)){
   if(!CANTONS[canton])throw new Error('Ungültiger Schweizer Kanton.');
-  let entry=swissCache.get(canton);if(entry?.data)return entry.data;if(entry?.error)throw entry.error;if(entry?.promise)return entry.promise;
-  entry={};swissCache.set(canton,entry);
-  entry.promise=import(`./ch-tariffs-${canton.toLowerCase()}.mjs`).then(m=>decodeSwissTariff(m.default)).then(data=>{entry.data=data;return data;}).catch(error=>{entry.error=error;throw error;});return entry.promise;
+  const tariffYear=swissTariffYear(year,canton),key=swissCacheKey(canton,year);
+  let entry=swissCache.get(key);if(entry?.data)return entry.data;if(entry?.error)throw entry.error;if(entry?.promise)return entry.promise;
+  entry={};swissCache.set(key,entry);
+  entry.promise=import(`./ch-tariffs-${tariffYear===2026?'':tariffYear+'-'}${canton.toLowerCase()}.mjs?v=4.26.0`).then(m=>decodeSwissTariff(m.default,{year:tariffYear,canton})).then(data=>{entry.data=data;return data;}).catch(error=>{entry.error=error;throw error;});return entry.promise;
 }
 
 const rateController=createRateController({
@@ -224,12 +227,12 @@ function syncTaxYear(raw){
  if(displayedYear!==tax.year){
   const sources=tax.preview?[...SOURCES_2027,...SOURCES]:SOURCES;
   $('#sources-list').innerHTML=sources.map(s=>`<a class="source-link" href="${esc(s.url)}" target="_blank" rel="noopener noreferrer"><div><h3>${esc(s.title)}</h3><p>${esc(s.detail)}</p></div><span aria-hidden="true">↗</span></a>`).join('');
-  $('#sources-date').textContent=tax.preview?'2027 · Vorschau · geprüft am 19. November 2026':'2026 · geprüft am 25. Oktober 2026';
+  $('#sources-date').textContent=tax.preview?'2027 · Vorschau · geprüft am 13. Dezember 2026':'2026 · geprüft am 25. Oktober 2026';
   for(const [el,copy] of methodText){
    let text=copy;
    if(tax.preview){
-    if(el.dataset.yearMethod==='li')text=text.replace('2026:','2027 · letzter bestätigter Beitragsstand:').replace('180,50 CHF','184,00 CHF');
-    if(el.dataset.yearMethod==='ch')text=text.replace('2026:','2027 · letzter bestätigter Beitragsstand:').replace('22.680 CHF','23.040 CHF').replace('amtlichen ESTV-Lohntabellen 2026','amtlichen ESTV-Lohntabellen 2026 als ausdrücklich gekennzeichnete Übergangsschätzung für 2027');
+    if(el.dataset.yearMethod==='li')text=text.replace('2026:','2027 · letzter bestätigter Beitragsstand:').replace('180,50 CHF','184,00 CHF').replace('14.700 CHF','14.940 CHF');
+    if(el.dataset.yearMethod==='ch')text=text.replace('2026:','2027 · letzter bestätigter Beitragsstand:').replace('22.680 CHF','23.040 CHF').replace('Wir verwenden die amtlichen ESTV-Lohntabellen 2026 für alle 26 Kantone mit Tarif A/B/C/H, Kinderabzug und Kirchensteuer.','Für 16 Kantone verwenden wir bereits die amtlichen ESTV-Lohntabellen 2027 mit Tarif A/B/C/H, Kinderabzug und Kirchensteuer. Für die übrigen Kantone wird der verwendete Tarifjahrgang 2026 im Ergebnis und Export ausgewiesen.');
     if(el.dataset.yearMethod==='health')text=text.replace('565,25 EUR pro Monat (2026)','vorläufig dem zuletzt bestätigten Regelbeitrag von 565,25 EUR pro Monat (2026) für die Vorschau 2027');
    }
    el.innerHTML=text;
@@ -263,7 +266,7 @@ function syncCountryUi(){
   $('#health-type option[value=local]').textContent=ch?'Schweizer Grundversicherung (KVG)':'Liechtensteinische Grundversicherung (OKP)';
   $('#local-health-fields').hidden=!local;
   $('#local-health-estimate').textContent=local&&CANTONS[raw.chCanton]
-    ? 'Richtwert '+(raw.foreignCountry==='li'&&!['liMinor','liYouth'].includes(raw.pensionAge)?raw.taxYear:TAX.swissPremiumYear)+': '+chf(suggestedLocalPremium({country:raw.foreignCountry,resident,canton:raw.chCanton,age:raw.pensionAge,year:TAX.year}))+' / Monat.'
+    ? 'Richtwert '+(raw.foreignCountry==='li'?(['liMinor','liYouth'].includes(raw.pensionAge)?2026:raw.taxYear):TAX.swissPremiumYear)+': '+chf(suggestedLocalPremium({country:raw.foreignCountry,resident,canton:raw.chCanton,age:raw.pensionAge,year:TAX.year}))+' / Monat.'
     : '';
   for(const el of $$('[data-li-planning]'))el.hidden=ch;
   for(const option of $('#plan-pensionAge').options)option.hidden=option.value.startsWith('li')?ch:option.value.startsWith('ch')&&!ch;
@@ -476,7 +479,7 @@ function fxScenarioPanel(jobs){
     const changed=inPair?{...raw,fx:rate.toLocaleString('de-AT',{maximumFractionDigits:8})}:state.raw;
     const profiles=inPair?savedProfiles():state.profiles;
     const inputs=countryInputs(changed,profiles,job.country);
-    const scenario=calculateCountry(changed,profiles,job.country,{swissData:swissCache.get(inputs.chCanton)?.data});
+    const scenario=calculateCountry(changed,profiles,job.country,{swissData:cachedSwissTariff(inputs)?.data});
     return scenario.pending?null:scenario.plan.annual.available;
    }catch{return null;}
   });
@@ -537,7 +540,7 @@ function inputSummary(){
  for(const country of view==='compare'?countryOrder():[rawState().calculatorCountry]){
   const job=last.byCountry[country],{raw,li,at}=job.inputs,code=countryCode(country);
   if(country==='at')rows.push([code+' Bruttoeingabe',`${raw.atGross} EUR / ${raw.atPeriod==='monthly'?'Monat × '+raw.atPayments:'Jahr'}`],[code+' Bundesland',raw.atRegion],[code+' Grundversicherung','ÖGK in Sozialversicherung enthalten'],[code+' Zusatzversicherung',eur(job.inputs.atSupplement)+' / Monat'],[code+' eigene Kosten',eur(at.extraCosts)+' / Monat']);
-  else rows.push([code+' Bruttoeingabe',`${raw.liAnnual} CHF / ${raw.foreignPeriod==='monthly'?'Monat × '+raw.liPayments:'Jahr'}`],[code+' Vertrags-Jahresbrutto',chf(li.annual)],[code+' Grundversicherung',raw.healthType==='private'?'Private Grundversicherung':'ÖGK-Selbstversicherung'],[code+' Grundprämie',eur(li.health)+' / Monat'],[code+' KV-Pflichtanteil',eur(li.healthDeductible)+' / Monat'],[code+' Zusatzversicherung',eur(job.inputs.supplement)+' / Monat'],[code+' eigene Kosten',eur(li.extraCosts)+' / Monat'],[code+' EUR pro CHF',String(li.fx)],...(country==='ch'?[[code+' Kanton / Tarif',raw.chCanton+' / '+(job.inputs.sourceQuote?.code||raw.chTariff)]]:[]));
+  else rows.push([code+' Bruttoeingabe',`${raw.liAnnual} CHF / ${raw.foreignPeriod==='monthly'?'Monat × '+raw.liPayments:'Jahr'}`],[code+' Vertrags-Jahresbrutto',chf(li.annual)],[code+' Grundversicherung',raw.healthType==='private'?'Private Grundversicherung':'ÖGK-Selbstversicherung'],[code+' Grundprämie',eur(li.health)+' / Monat'],[code+' KV-Pflichtanteil',eur(li.healthDeductible)+' / Monat'],[code+' Zusatzversicherung',eur(job.inputs.supplement)+' / Monat'],[code+' eigene Kosten',eur(li.extraCosts)+' / Monat'],[code+' EUR pro CHF',String(li.fx)],...(country==='ch'?[[code+' Kanton / Tarif',raw.chCanton+' / '+(job.inputs.sourceQuote?.code||raw.chTariff)+' · '+(job.inputs.sourceQuote?.year||raw.taxYear)]]:[]));
  }
  const raw=rawState();rows.push(['Kinder unter / ab 18',`${raw.childrenYoung} / ${raw.childrenAdult}`],['Familienbonus-Anteil',String(Number(raw.familyShare)*100)+' %'],['AVAB / AEAB',raw.avab?'Ja':'Nein']);return rows;
 }
@@ -593,12 +596,12 @@ function syncHeroBudget(){
 function update(){syncCountryUi();syncExactMode();syncInputOptions();try{
  saveEditor();const raw=rawState(),countries=view==='compare'?countryOrder():[raw.calculatorCountry],jobs={};
  for(const country of countries){
-  const source=countryInputs(raw,countryProfiles,country),job=calculateCountry(raw,countryProfiles,country,{swissData:swissCache.get(source.chCanton)?.data});jobs[country]=job;
+  const source=countryInputs(raw,countryProfiles,country),job=calculateCountry(raw,countryProfiles,country,{swissData:cachedSwissTariff(source)?.data});jobs[country]=job;
   if(job.pending){
    last=null;$('#monthly-preview').textContent='Tarif wird geladen …';updatePrint();$('#validation').hidden=true;
-   const canton=job.inputs.raw.chCanton,error=swissCache.get(canton)?.error;
+   const canton=job.inputs.raw.chCanton,error=cachedSwissTariff(job.inputs.raw)?.error;
    result.innerHTML=error?'<div class="results-empty"><h2>CH-Tarif konnte nicht geladen werden.</h2><p>Bitte erneut versuchen oder eine bekannte Jahresquellensteuer eingeben.</p><button class="button button-primary" data-retry-swiss>Tarif erneut laden</button></div>':'<div class="results-empty" role="status"><h2>Schweizer Tarif wird geladen …</h2><p>'+esc(CANTONS[canton])+'. Deine Gehaltsdaten bleiben im Browser.</p></div>';
-   if(!error)void ensureSwissTariff(canton).then(()=>update()).catch(()=>update());return;
+   if(!error)void ensureSwissTariff(canton,Number(job.inputs.raw.taxYear)).then(()=>update()).catch(()=>update());return;
   }
  }
  const main=jobs[raw.calculatorCountry],edit=jobs[editorCountry()];if(edit)syncExactMode(edit.inputs);
@@ -609,11 +612,11 @@ function update(){syncCountryUi();syncExactMode();syncInputOptions();try{
   try{
    const state=comparisonProfile(raw,country);
    const source=countryInputs(state.raw,state.profiles,country);
-   const tariff=swissCache.get(source.chCanton);
+   const tariff=cachedSwissTariff(source);
    const job=calculateCountry(state.raw,state.profiles,country,{swissData:tariff?.data});
    if(job.pending){
     thirdError=tariff?.error?'Schweizer Tarif konnte nicht geladen werden.':'Schweizer Tarif wird geladen …';
-    if(!tariff)void ensureSwissTariff(source.chCanton).then(()=>update()).catch(()=>update());
+    if(!tariff)void ensureSwissTariff(source.chCanton,Number(source.taxYear)).then(()=>update()).catch(()=>update());
    }else if(job.plan.annual.gross>0)jobs[country]=job;
    else thirdError='Bitte zuerst ein Gehalt für '+countryName(country)+' eingeben.';
   }catch(error){thirdError=error.message;}
@@ -1007,9 +1010,9 @@ $('#import-file').addEventListener('change',async event=>{const file=event.targe
     const current=rawState(),profiles=savedProfiles(),base={...current,taxYear:String(data.year),...(current.foreignCountry==='li'?{}:profiles.li||profileFrom(defaults)),foreignCountry:'li'},safe=mergePayrollInputs({...base,calculatorCountry:'li'},data.inputs),candidate=readInputs(safe);
     calculateScenario(candidate);countryProfiles=profiles;applyState(safe);previousCountry='li';example=false;changeView('calculator');toast('Lohnzetteldaten übernommen. Versicherung, Kosten, Österreich und Wechselkurs bleiben erhalten.');return;
   }
-  const legacy=data.model!==MODEL.version,safe=readSnapshotInputs(data);const profiles=restoreCountryProfiles(safe,data.countryProfiles);for(const country of data.view==='compare'?[safe.calculatorCountry,safe.comparisonCountry]:[safe.calculatorCountry]){const source=countryInputs(safe,profiles,country),tariff=country==='ch'?await ensureSwissTariff(source.chCanton):null;calculateCountry(safe,profiles,country,{swissData:tariff});}
+  const legacy=data.model!==MODEL.version,safe=readSnapshotInputs(data);const profiles=restoreCountryProfiles(safe,data.countryProfiles);for(const country of data.view==='compare'?[safe.calculatorCountry,safe.comparisonCountry]:[safe.calculatorCountry]){const source=countryInputs(safe,profiles,country),tariff=country==='ch'?await ensureSwissTariff(source.chCanton,Number(source.taxYear)):null;calculateCountry(safe,profiles,country,{swissData:tariff});}
   applySnapshot({...data,inputs:safe,countryProfiles:profiles});
-  toast(legacy?'Ältere Berechnung geladen. Eingaben und Einheiten wurden übernommen; PK und LI-KK werden zwölfmal pro Jahr berücksichtigt.':'Berechnung geladen und neu berechnet.');
+  toast(legacy?'Berechnung für '+data.year+' geladen und mit dem aktuellen Datenstand neu berechnet.':'Berechnung geladen und neu berechnet.');
 }catch(error){toast(error instanceof SyntaxError?'Die Datei ist kein gültiges JSON.':error.message);}finally{event.target.value='';}});
 $('#tax-year').addEventListener('change',()=>{if(rawState().taxYear==='2026'&&['0.25','0.75'].includes(form.elements.familyShare.value))form.elements.familyShare.value='0.5';example=false;update();toast('Steuerjahr geändert. Eigene Lohnzettelwerte und Prämien bitte für das gewählte Jahr prüfen.');});
 form.addEventListener('submit',event=>event.preventDefault());

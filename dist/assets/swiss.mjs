@@ -1,16 +1,17 @@
-import { taxForYear } from './tax-data.mjs?v=4.25.0';
-import { round } from './calculator.mjs?v=4.25.0';
+import { swissTariffYear } from './tax-data.mjs?v=4.26.0';
+import { round } from './calculator.mjs?v=4.26.0';
 export const CANTONS=Object.freeze({AG:'Aargau',AI:'Appenzell Innerrhoden',AR:'Appenzell Ausserrhoden',BE:'Bern',BL:'Basel-Landschaft',BS:'Basel-Stadt',FR:'Freiburg',GE:'Genf',GL:'Glarus',GR:'Graubünden',JU:'Jura',LU:'Luzern',NE:'Neuenburg',NW:'Nidwalden',OW:'Obwalden',SG:'St. Gallen',SH:'Schaffhausen',SO:'Solothurn',SZ:'Schwyz',TG:'Thurgau',TI:'Tessin',UR:'Uri',VD:'Waadt',VS:'Wallis',ZG:'Zug',ZH:'Zürich'});
 export const ANNUAL_CANTONS=Object.freeze(['FR','GE','TI','VD','VS']);
-export async function decodeSwissTariff(packed){
+export async function decodeSwissTariff(packed,{year,canton}={}){
   const bytes=Uint8Array.from(atob(packed),c=>c.charCodeAt(0));
   const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
   const data=JSON.parse(await new Response(stream).text());
-  if(data.year!==2026||!CANTONS[data.canton]||!data.tables)throw new Error('Ungültiger Schweizer Quellensteuertarif.');
+  if(![2026,2027].includes(data.year)||!CANTONS[data.canton]||!data.tables)throw new Error('Ungültiger Schweizer Quellensteuertarif.');
+  if((year!==undefined&&data.year!==year)||(canton!==undefined&&data.canton!==canton))throw new Error('Schweizer Tarifdatei passt nicht zu Jahr und Kanton.');
   return data;
 }
 export function swissMonthlyTax(income,canton,code,data){
-  if(!Number.isFinite(income)||income<0||!CANTONS[canton]||data?.canton!==canton||data.year!==2026)throw new Error('Schweizer Quellensteuertarif nicht verfügbar.');
+  if(!Number.isFinite(income)||income<0||!CANTONS[canton]||data?.canton!==canton||![2026,2027].includes(data.year))throw new Error('Schweizer Quellensteuertarif nicht verfügbar.');
   if(income>100000)throw new Error('Die Schweizer Tarif-Näherung unterstützt höchstens 100.000 CHF pro Abrechnungsmonat. Nutze bei höheren Beträgen eine eigene Jahresquellensteuer.');
   let actualCode=code,rows=data.tables[code];
   // Some cantons publish only one church-tax variant, as allowed by the ESTV format.
@@ -25,8 +26,7 @@ export function swissMonthlyTax(income,canton,code,data){
 }
 export function swissAnnualSource({year=2026,annual,bonus,special,payments,canton,tariff,children,church},data){
   if(!['A','B','C','H'].includes(tariff)||!Number.isInteger(children)||children<0||children>9||tariff==='H'&&children===0)throw new Error('CH-Tarif H benötigt mindestens ein abzugsberechtigtes Kind. Bitte Schweizer Tarifangaben prüfen.');
-  const parameters=taxForYear(year);
-  if(data?.year!==parameters.swissTariffYear)throw new Error('Schweizer Tarifdaten passen nicht zum ausgewählten Steuerjahr.');
+  if(data?.year!==swissTariffYear(year,canton))throw new Error('Schweizer Tarifdaten passen nicht zum ausgewählten Steuerjahr.');
   const status={year:data.year,calculationYear:year,provisional:data.year!==year};
   const code=`${tariff}${children}${church?'Y':'N'}`,gross=annual+bonus;
   if(ANNUAL_CANTONS.includes(canton)){

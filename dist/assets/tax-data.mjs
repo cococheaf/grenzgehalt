@@ -5,7 +5,7 @@ export const TAX = Object.freeze({
   employee: { monthlyCap: 6930, specialCap: 13860, marginal: 551.10, health:.0387, pension:.1025, chamber:.005, housing:.005, housingVienna:.0075, alv:[[2225,0],[2427,.01],[2630,.02],[Infinity,.0295]] },
   credits: { traffic:496, expenses:132, childYoung:2000.16, childAdult:700.08, avab:[0,612,828], avabThird:1101, avabExtra:273 },
   special: { free:620, exemption:2615, assessmentFloor:2490, bands:[[620,0],[24380,.06],[25000,.27],[33333,.3575]] },
-  li: { ahv:.04025, iv:.00675, fak:.002, alv:.005, alvCap:126000, accidentCap:148200, source:.04, healthEmployerMonthly:180.50 },
+  li: { ahv:.04025, iv:.00675, fak:.002, alv:.005, alvCap:126000, accidentCap:148200, source:.04, pensionEntry:14700, healthEmployerMonthly:180.50 },
   ch: { ahv:.0435, iv:.007, eo:.0025, fak:0, alv:.011, alvCap:148200, accidentCap:148200, healthEmployerMonthly:0 },
   chRegional: { GE:.00029, VD:.0009, VS:.00131 },
   healthMonthly:565.25,
@@ -13,14 +13,16 @@ export const TAX = Object.freeze({
   swissPension:{entry:22680,coordination:26460,maximum:90720,minimum:3780},
 });
 const TAX_2027 = {
-  ...TAX, year:2027, verified:'2026-11-19', preview:true,
+  ...TAX, year:2027, verified:'2026-12-13', preview:true,
   brackets:[[13846,0],[22491,.2],[37285,.3],[71960,.4],[107236,.48],[1000000,.5],[Infinity,.55]],
   employee:{...TAX.employee, monthlyCap:7410, specialCap:14820,
     alv:[[2327,.005],[2539,.015],[2751,.025],[Infinity,.0295]],
     alvNew:[[2327,.01],[2539,.02],[Infinity,.0295]]},
   credits:{...TAX.credits,traffic:508,avab:[0,626,847],avabThird:1127,avabExtra:280},
   special:{...TAX.special,exemption:2675,assessmentFloor:2547},
-  li:{...TAX.li,healthEmployerMonthly:184},
+  li:{...TAX.li,pensionEntry:14940,healthEmployerMonthly:184},
+  chRegional:{...TAX.chRegional,VS:.00101},
+  swissTariffCantons:["AI","AR","BS","FR","GE","GL","JU","LU","NE","NW","OW","SH","SO","UR","VS","ZG"], swissPremiumYear:2027,
   swissPension:{entry:23040,coordination:26880,maximum:92160,minimum:3840},
 };
 function freezeData(value){
@@ -37,22 +39,34 @@ export function taxForYear(year=2026){
   if(!Number.isInteger(year)||!Object.hasOwn(TAX_YEARS,year))throw new Error('Bitte das Steuerjahr 2026 oder 2027 wählen.');
   return TAX_YEARS[year];
 }
+export function swissTariffYear(year,canton){
+  const tax=taxForYear(year);
+  return tax.swissTariffCantons?.includes(canton)?tax.year:tax.swissTariffYear;
+}
 export function calculationNotes(inputs){
   const tax=taxForYear(inputs.li.year);
   if(!tax.preview)return [];
-  const notes=['Vorschau 2027 · Datenstand 19.11.2026. Die österreichischen SV-Grenzen sind laut ÖGK noch vorläufig.'];
+  const notes=['Vorschau 2027 · Datenstand 13.12.2026. Die österreichischen SV-Grenzen sind laut ÖGK noch vorläufig.'];
   if(inputs.scope!=='at'){
     const raw=inputs.raw;
-    if(raw.foreignCountry==='ch'&&inputs.sources.sourceAnnual!=='own')notes.push('Schweizer Quellensteuer mit Kantonstarif 2026 als Übergangsschätzung. Die vollständigen Tarife 2027 sind noch nicht verfügbar.');
-    if(raw.foreignCountry==='li')notes.push('LI-Sozialbeiträge und PK-Eintrittsschwelle folgen dem zuletzt bestätigten Stand. Der gesetzliche Vollzeit-Richtwert für den Arbeitgeber-KK-Beitrag beträgt 2027 neu 184 CHF.');
+    if(raw.foreignCountry==='ch'&&inputs.sources.sourceAnnual!=='own'){
+      const tariffYear=swissTariffYear(tax.year,raw.chCanton);
+      notes.push(tariffYear===tax.year?'Schweizer Quellensteuer mit amtlichem Kantonstarif '+raw.chCanton+' für '+tariffYear+'.':'Schweizer Quellensteuer: Im geprüften ESTV-Datenstand fehlt für '+raw.chCanton+' noch der Tarif 2027. Der Kantonstarif 2026 dient als Übergangsschätzung.');
+    }
+    if(raw.foreignCountry==='li')notes.push('LI-Sozialbeiträge folgen den geltenden Beitragssätzen. PK-Eintrittsschwelle 2027: 14.940 CHF. Der gesetzliche Vollzeit-Richtwert für den Arbeitgeber-KK-Beitrag beträgt 184 CHF.');
     const local=inputs.li.resident||raw.healthType==='local';
-    if(local&&String(raw.localHealthCHF).trim()===''&&raw.foreignCountry==='ch')notes.push('Schweizer KVG-Prämie als Richtwert 2026. Eine bekannte Prämie für 2027 kann selbst eingetragen werden.');
+    if(local&&String(raw.localHealthCHF).trim()===''&&raw.foreignCountry==='ch')notes.push('Schweizer KVG-Prämie als BAG-Richtwert 2027. Die eigene Prämie hängt von Versicherer, Franchise und Modell ab.');
     if(local&&String(raw.localHealthCHF).trim()===''&&raw.foreignCountry==='li'&&['liMinor','liYouth'].includes(raw.pensionAge))notes.push('LI-Jugendprämie als Richtwert 2026. Eine bekannte Prämie für 2027 kann selbst eingetragen werden.');
     if(!local&&raw.healthType==='oegk'&&inputs.sources.health!=='own')notes.push('ÖGK-Selbstversicherung mit zuletzt bestätigtem Regelbeitrag 2026 von 565,25 EUR pro Monat. Der Beitrag für 2027 ist noch offen.');
   }
   return notes;
 }
 export const SOURCES_2027=[
+  {title:'FMA Liechtenstein · PK-Versicherungspflicht 2027',detail:'Die Eintrittsschwelle steigt ab 1. Januar 2027 von 14.700 auf 14.940 CHF AHV-pflichtigen Jahreslohn.',url:'https://www.fma-li.li/de/finanzdienstleister/bereich-versicherungen-vorsorgeeinrichtungen/vorsorgeeinrichtungen/laufende-aufsicht'},
+  {title:'Wallis · Familienzulagenbeitrag 2027',detail:'Arbeitnehmeranteil ab 2027 neu 0,10 %. Einschließlich des fortgeführten Modellanteils für den Berufsbildungsfonds werden 0,101 % berücksichtigt.',url:'https://www.vs.ch/de/web/communication/detail?articleId=51554741&groupId=529400'},
+  {title:'ESTV · Kantonstarife 2027',detail:'Geprüfte Originaldateien für 16 Kantone, Datenstand 13. Dezember 2026. Für übrige Kantone wird der Tarifjahrgang 2026 im Ergebnis ausgewiesen.',url:'https://www.estv.admin.ch/de/quellensteuertarife-import-in-lohnbuchhaltungssysteme'},
+  {title:'BAG · KVG-Wohnkantonprämien 2027',detail:'Mittlere Prämien für Erwachsene und junge Erwachsene nach Wohnkanton, über Franchisen und Modelle gemittelt.',url:'https://cms.news.admin.ch/fileservice/sdweb-docs-prod-nsbcch-files/files/2026/09/29/f21880a8-516b-414a-8044-15f6e1c84c18.pdf'},
+  {title:'BAG · KVG-Prämien bei Wohnsitz Österreich 2027',detail:'Median der 13 Tarife ohne Unfalldeckung. Erwachsene 447,40 CHF und junge Erwachsene 429,20 CHF monatlich.',url:'https://www.priminfo.admin.ch/downloads/gesamtbericht_eu-2027.pdf'},
   {title:'RIS · Einkommensteuer 2027',detail:'Veröffentlichte Tarifgrenzen, Absetzbeträge und Freigrenzen für Sonderzahlungen. BGBl. II Nr. 260/2026.',url:'https://www.ris.bka.gv.at/Dokumente/BgblAuth/BGBLA_2026_II_260/BGBLA_2026_II_260.html'},
   {title:'ÖGK · Voraussichtliche Werte 2027',detail:'Vorläufige SV-Höchstbeitragsgrundlagen und ALV-Staffeln für bestehende sowie ab 2027 beginnende Dienstverhältnisse.',url:'https://www.sozialversicherung.gv.at/cdscontent/?contentid=10007.912177'},
   {title:'LI · Arbeitgeber-KK-Beitrag 2027',detail:'184 CHF pro Monat für Erwachsene bei Vollzeit, 92 CHF für Jugendliche. Richtprämie Erwachsene 394,51 CHF.',url:'https://www.regierung.li/medienportal-medium/16182/234921/0/medienmitteilung'},

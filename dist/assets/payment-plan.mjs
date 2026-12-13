@@ -1,7 +1,7 @@
-import { regularLIPayroll } from './payroll.mjs?v=4.25.0';
-import { round, tariff, calculateAT } from './calculator.mjs?v=4.25.0';
-import { taxForYear } from './tax-data.mjs?v=4.25.0';
-import { swissMonthlyTax } from './swiss.mjs?v=4.25.0';
+import { regularLIPayroll } from './payroll.mjs?v=4.26.0';
+import { round, tariff, calculateAT } from './calculator.mjs?v=4.26.0';
+import { taxForYear } from './tax-data.mjs?v=4.26.0';
+import { swissMonthlyTax } from './swiss.mjs?v=4.26.0';
 
 const sum=values=>round(values.reduce((a,b)=>a+b,0));
 const split=(total,weights)=>{
@@ -41,6 +41,7 @@ function foreignDescriptors(inputs){
 }
 export function foreignPaymentPlan(inputs,li,{swissData}={}){
   const TAX=taxForYear(inputs.li.year);
+  if(swissData&&inputs.sourceQuote&&(swissData.year!==inputs.sourceQuote.year||swissData.canton!==inputs.li.canton))throw new Error('Schweizer Tarifdaten passen nicht zum Steuerjahr und Kanton der Berechnung.');
   const o=inputs.li,p=li.kind==='ch'?TAX.ch:TAX.li,grossCHF=round(li.regularCHF/12),fullGross=li.grossCHF,descriptors=foreignDescriptors(inputs),weights=descriptors.map(e=>e.grossCHF);
   const annual={...li,availableCHF:li.available/o.fx,salaryGross:round(fullGross*o.fx),subsidy:round(li.gross-round(fullGross*o.fx))};
   delete annual.average;

@@ -20,7 +20,7 @@ npm test
 npm start
 ```
 
-Danach [http://127.0.0.1:4173/](http://127.0.0.1:4173/) öffnen. `npm run tariffs` lädt die amtliche ESTV-Datei, prüft ihre SHA256-Prüfsumme und erzeugt die lokalen Tarifmodule. Quelle und Prüfsumme stehen in [docs/swiss/source.json](docs/swiss/source.json). Die amtlichen Rohdaten und daraus erzeugten Tabellen werden separat bezogen und fallen nicht unter die MIT-Lizenz des Codes.
+Danach [http://127.0.0.1:4173/](http://127.0.0.1:4173/) öffnen. `npm run tariffs` lädt die amtlichen ESTV-Dateien für beide Jahre, prüft ihre SHA256-Prüfsummen und erzeugt die lokalen Tarifmodule. Quellen und Prüfsummen stehen in [docs/swiss/source.json](docs/swiss/source.json) für 2026 und [docs/swiss/source-2027.json](docs/swiss/source-2027.json) für 2027. Mit `python3 scripts/import-swiss-tariffs.py --year 2027` lässt sich ein Jahr gezielt neu erzeugen. Die amtlichen Rohdaten und daraus erzeugten Tabellen werden separat bezogen und fallen nicht unter die MIT-Lizenz des Codes.
 
 ## Aufbau und Modell
 
@@ -33,9 +33,9 @@ Die Beträge sind Planungswerte. Die normale Monatsansicht zeigt zwölf regulär
 
 ## Datenstand 2027
 
-Die Vorschau nutzt die veröffentlichten Einkommensteuergrenzen aus BGBl. II Nr. 260/2026, die vorläufigen ÖGK-SV-Werte mit getrennten ALV-Staffeln für bestehende und neue Dienstverhältnisse, den LI-Arbeitgeber-KK-Beitrag von 184 CHF und die neuen Schweizer BVG-Grenzen. Beim Familienbonus sind die Anteile 75/25 sowie Hinweise zu den Voraussetzungen der vollen Aufteilung ergänzt.
+Die Vorschau nutzt die veröffentlichten Einkommensteuergrenzen aus BGBl. II Nr. 260/2026, die vorläufigen ÖGK-SV-Werte mit getrennten ALV-Staffeln für bestehende und neue Dienstverhältnisse, den LI-Arbeitgeber-KK-Beitrag von 184 CHF, die LI-PK-Eintrittsschwelle von 14.940 CHF, den gesenkten Walliser Familienzulagenbeitrag und die neuen Schweizer BVG-Grenzen. Beim Familienbonus sind die Anteile 75/25 sowie Hinweise zu den Voraussetzungen der vollen Aufteilung ergänzt.
 
-Die ÖGK-Selbstversicherung und Schweizer KVG-Richtprämien werden vorerst mit dem letzten bestätigten Stand 2026 angesetzt. Die Schweizer Quellensteuer nutzt bis zur Freigabe der vollständigen Kantonstarife ausdrücklich gekennzeichnete Tabellen von 2026. Eigene bestätigte Prämien und Jahressteuerbeträge haben Vorrang. Die jeweils verwendeten Übergangswerte stehen im Ergebnis und in jedem Export.
+Stand 13. Dezember 2026 sind die amtlichen Quellensteuertarife 2027 für 16 Kantone eingebunden. Für die zehn übrigen Kantone wird ausdrücklich der noch verwendete Jahrgang 2026 ausgewiesen. Die Auswahl der Tarifdatei und der Browser-Zwischenspeicher berücksichtigen sowohl Jahr als auch Kanton. Die Schweizer KVG-Richtprämien stammen aus den BAG-Tabellen 2027. Quellen, Ableitung und Prüfsummen stehen in [docs/swiss/premiums-2027.json](docs/swiss/premiums-2027.json). Für die ÖGK-Selbstversicherung und LI-Jugendrichtprämie bleibt der letzte bestätigte Stand 2026 als gekennzeichneter Übergangswert aktiv. Eigene bestätigte Prämien und Jahressteuerbeträge haben Vorrang. Die jeweils verwendeten Übergangswerte stehen im Ergebnis und in jedem Export.
 
 `tax-data.mjs` enthält getrennte, unveränderliche Jahresdatensätze. Das Steuerjahr gilt für alle Länder im Vergleich und wird in JSON, Rechenlink, CSV und Druck übernommen. Ältere Dateien ohne Jahresangabe in den Eingaben behalten 2026. Vor einer endgültigen Freigabe von 2027 müssen die offenen Beiträge, die amtlichen Kantonstarife und der vorläufige SV-Stand erneut geprüft werden. Amtliche Quellen sind im Rechner unter „Annahmen & Quellen“ verlinkt.
 

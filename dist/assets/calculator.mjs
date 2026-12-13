@@ -1,6 +1,6 @@
-import { austrianDeductions } from './planning.mjs?v=4.25.0';
-import { roundedLIAnnual } from './payroll.mjs?v=4.25.0';
-import { taxForYear } from './tax-data.mjs?v=4.25.0';
+import { austrianDeductions } from './planning.mjs?v=4.26.0';
+import { roundedLIAnnual } from './payroll.mjs?v=4.26.0';
+import { taxForYear } from './tax-data.mjs?v=4.26.0';
 export const round = n => Math.round((n + Number.EPSILON) * 100) / 100;
 const positive = n => Math.max(0, n);
 export function tariff(income,year=2026) {

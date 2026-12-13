@@ -1,0 +1,125 @@
+{
+  "year": 2027,
+  "verified": "2026-12-13",
+  "residenceCH": {
+    "source": "https://cms.news.admin.ch/fileservice/sdweb-docs-prod-nsbcch-files/files/2026/09/29/f21880a8-516b-414a-8044-15f6e1c84c18.pdf",
+    "sha256": "8f325516396dac9b342fa37972368b4b298cd554a955ba971a24166b0945bec5",
+    "basis": "Mittlere monatliche Prämie, alle Franchisen und Modelle; Erwachsene ab 26 und junge Erwachsene 19–25",
+    "premiums": {
+      "AG": [
+        464.7,
+        315.9
+      ],
+      "AI": [
+        340.5,
+        225.8
+      ],
+      "AR": [
+        422.3,
+        289.0
+      ],
+      "BE": [
+        494.4,
+        336.7
+      ],
+      "BL": [
+        544.5,
+        375.2
+      ],
+      "BS": [
+        570.6,
+        408.5
+      ],
+      "FR": [
+        465.5,
+        318.1
+      ],
+      "GE": [
+        610.6,
+        453.0
+      ],
+      "GL": [
+        426.5,
+        288.0
+      ],
+      "GR": [
+        415.6,
+        291.9
+      ],
+      "JU": [
+        551.0,
+        346.1
+      ],
+      "LU": [
+        422.2,
+        284.5
+      ],
+      "NE": [
+        558.8,
+        377.6
+      ],
+      "NW": [
+        397.2,
+        269.6
+      ],
+      "OW": [
+        386.7,
+        262.6
+      ],
+      "SG": [
+        427.4,
+        291.0
+      ],
+      "SH": [
+        470.6,
+        329.3
+      ],
+      "SO": [
+        493.5,
+        332.4
+      ],
+      "SZ": [
+        418.5,
+        277.1
+      ],
+      "TG": [
+        433.2,
+        298.0
+      ],
+      "TI": [
+        603.6,
+        418.4
+      ],
+      "UR": [
+        377.7,
+        241.2
+      ],
+      "VD": [
+        543.5,
+        382.1
+      ],
+      "VS": [
+        460.9,
+        310.1
+      ],
+      "ZG": [
+        324.9,
+        234.7
+      ],
+      "ZH": [
+        477.0,
+        333.8
+      ]
+    }
+  },
+  "residenceAT": {
+    "source": "https://www.priminfo.admin.ch/downloads/gesamtbericht_eu-2027.pdf",
+    "sha256": "96b9e434c60f0d4687f995eb9c7f145ea3180c853ddf5bd4622f82a8367e22fa",
+    "page": 9,
+    "basis": "Median der 13 Versicherer, ohne Unfall; Erwachsene und junge Erwachsene",
+    "premiums": [
+      447.4,
+      429.2
+    ]
+  }
+}
