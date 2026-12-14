@@ -2,6 +2,38 @@
   "basis": "Original ESTV record type 06, positions per official 2027 specification; tax=max(income*rate,minimum), CHF cents",
   "cases": [
     {
+      "canton": "AG",
+      "code": "A0N",
+      "income": 5000,
+      "actualCode": "A0N",
+      "tax": 295.0,
+      "record": "0601AGA0N       20270101000495100000005000 0000000020000590"
+    },
+    {
+      "canton": "AG",
+      "code": "A0Y",
+      "income": 10000,
+      "actualCode": "A0Y",
+      "tax": 1300.0,
+      "record": "0601AGA0Y       20270101000995100000005000 0000000020001300"
+    },
+    {
+      "canton": "AG",
+      "code": "B2N",
+      "income": 8347,
+      "actualCode": "B2N",
+      "tax": 183.63,
+      "record": "0601AGB2N       20270101000830100000005000 0200000020000220"
+    },
+    {
+      "canton": "AG",
+      "code": "H1Y",
+      "income": 6000,
+      "actualCode": "H1Y",
+      "tax": 78.0,
+      "record": "0601AGH1Y       20270101000595100000005000 0100000020000130"
+    },
+    {
       "canton": "AI",
       "code": "A0N",
       "income": 5000,
@@ -64,6 +96,38 @@
       "actualCode": "H1Y",
       "tax": 309.6,
       "record": "0601ARH1Y       20270101000595100000005000 0100000050000516"
+    },
+    {
+      "canton": "BE",
+      "code": "A0N",
+      "income": 5000,
+      "actualCode": "A0N",
+      "tax": 503.0,
+      "record": "0601BEA0N       20270101000495100000005000 0000000000001006"
+    },
+    {
+      "canton": "BE",
+      "code": "A0Y",
+      "income": 10000,
+      "actualCode": "A0Y",
+      "tax": 1645.0,
+      "record": "0601BEA0Y       20270101000995100000005000 0000000000001645"
+    },
+    {
+      "canton": "BE",
+      "code": "B2N",
+      "income": 8347,
+      "actualCode": "B2N",
+      "tax": 528.37,
+      "record": "0601BEB2N       20270101000830100000005000 0200000000000633"
+    },
+    {
+      "canton": "BE",
+      "code": "H1Y",
+      "income": 6000,
+      "actualCode": "H1Y",
+      "tax": 406.2,
+      "record": "0601BEH1Y       20270101000595100000005000 0100000000000677"
     },
     {
       "canton": "BS",
@@ -192,6 +256,38 @@
       "actualCode": "H1Y",
       "tax": 287.4,
       "record": "0601GLH1Y       20270101000595100000005000 0100000104000479"
+    },
+    {
+      "canton": "GR",
+      "code": "A0N",
+      "income": 5000,
+      "actualCode": "A0N",
+      "tax": 337.0,
+      "record": "0601GRA0N       20270101000495100000005000 0000000000000674"
+    },
+    {
+      "canton": "GR",
+      "code": "A0Y",
+      "income": 10000,
+      "actualCode": "A0Y",
+      "tax": 1314.0,
+      "record": "0601GRA0Y       20270101000995100000005000 0000000000001314"
+    },
+    {
+      "canton": "GR",
+      "code": "B2N",
+      "income": 8347,
+      "actualCode": "B2N",
+      "tax": 148.58,
+      "record": "0601GRB2N       20270101000830100000005000 0200000000000178"
+    },
+    {
+      "canton": "GR",
+      "code": "H1Y",
+      "income": 6000,
+      "actualCode": "H1Y",
+      "tax": 70.2,
+      "record": "0601GRH1Y       20270101000595100000005000 0100000000000117"
     },
     {
       "canton": "JU",
@@ -418,6 +514,38 @@
       "record": "0601SOH1Y       20270101000595100000005000 0100000070000360"
     },
     {
+      "canton": "TI",
+      "code": "A0N",
+      "income": 5000,
+      "actualCode": "A0N",
+      "tax": 425.0,
+      "record": "0601TIA0N       20270101000495100000005000 0000000000000850"
+    },
+    {
+      "canton": "TI",
+      "code": "A0Y",
+      "income": 10000,
+      "actualCode": "A0N",
+      "tax": 1500.0,
+      "record": "0601TIA0N       20270101000995100000005000 0000000000001500"
+    },
+    {
+      "canton": "TI",
+      "code": "B2N",
+      "income": 8347,
+      "actualCode": "B2N",
+      "tax": 308.84,
+      "record": "0601TIB2N       20270101000830100000005000 0200000000000370"
+    },
+    {
+      "canton": "TI",
+      "code": "H1Y",
+      "income": 6000,
+      "actualCode": "H1N",
+      "tax": 228.0,
+      "record": "0601TIH1N       20270101000595100000005000 0100000000000380"
+    },
+    {
       "canton": "UR",
       "code": "A0N",
       "income": 5000,
@@ -448,6 +576,38 @@
       "actualCode": "H1Y",
       "tax": 306.0,
       "record": "0601URH1Y       20270101000595100000005000 0100000080000510"
+    },
+    {
+      "canton": "VD",
+      "code": "A0N",
+      "income": 5000,
+      "actualCode": "A0N",
+      "tax": 387.0,
+      "record": "0601VDA0N       20270101000495100000005000 0000000000000774"
+    },
+    {
+      "canton": "VD",
+      "code": "A0Y",
+      "income": 10000,
+      "actualCode": "A0N",
+      "tax": 1498.0,
+      "record": "0601VDA0N       20270101000995100000005000 0000000000001498"
+    },
+    {
+      "canton": "VD",
+      "code": "B2N",
+      "income": 8347,
+      "actualCode": "B2N",
+      "tax": 409.0,
+      "record": "0601VDB2N       20270101000830100000005000 0200000000000490"
+    },
+    {
+      "canton": "VD",
+      "code": "H1Y",
+      "income": 6000,
+      "actualCode": "H1N",
+      "tax": 275.4,
+      "record": "0601VDH1N       20270101000595100000005000 0100000000000459"
     },
     {
       "canton": "VS",

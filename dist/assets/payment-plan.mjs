@@ -1,7 +1,7 @@
-import { regularLIPayroll } from './payroll.mjs?v=4.26.0';
-import { round, tariff, calculateAT } from './calculator.mjs?v=4.26.0';
-import { taxForYear } from './tax-data.mjs?v=4.26.0';
-import { swissMonthlyTax } from './swiss.mjs?v=4.26.0';
+import { regularLIPayroll } from './payroll.mjs?v=4.26.1';
+import { round, tariff, calculateAT, swissRegionalContribution } from './calculator.mjs?v=4.26.1';
+import { taxForYear } from './tax-data.mjs?v=4.26.1';
+import { swissMonthlyTax } from './swiss.mjs?v=4.26.1';
 
 const sum=values=>round(values.reduce((a,b)=>a+b,0));
 const split=(total,weights)=>{
@@ -50,7 +50,7 @@ export function foreignPaymentPlan(inputs,li,{swissData}={}){
     const base=Math.min(fullGross,p.accidentCap);return round(base?o[key]/base*Math.min(grossCHF,p.accidentCap/12):0);
   };
   let c={ahv:round(grossCHF*p.ahv),iv:round(grossCHF*p.iv),fak:round(grossCHF*p.fak),alv:round(Math.min(grossCHF,p.alvCap/12)*p.alv),nbu:fee('nbuAnnual'),ktg:fee('ktgAnnual'),pension:round(o.pension/12)};
-  if(li.kind==='ch')Object.assign(c,{eo:round(grossCHF*p.eo),regional:round(grossCHF*(TAX.chRegional[o.canton]||0)),other:round(o.otherAnnual*(fullGross?grossCHF/fullGross:0))});
+  if(li.kind==='ch')Object.assign(c,{eo:round(grossCHF*p.eo),regional:swissRegionalContribution(grossCHF,o.canton,TAX,1),other:round(o.otherAnnual*(fullGross?grossCHF/fullGross:0))});
   let sourceCHF=round(grossCHF*(p.source||0));
   if(li.kind==='li'){const slip=regularLIPayroll(inputs);c=slip.contributions;sourceCHF=li.publicLI?round(li.sourceCHF*grossCHF/fullGross):slip.source;}
   if(li.kind==='ch'){

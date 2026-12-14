@@ -56,7 +56,9 @@ test('2027 AT-Sonderzahlungen beachten Freigrenze und 30-Prozent-Grenze',()=>{
   assert.deepEqual(calculateAT(atInputs({atGross:'1300'})).specials.map(s=>s.tax),[0,0]);
   const a=calculateAT(atInputs({atGross:'1450'}));
   // Netto-Sonderzahlungen zusammen 2461,52 EUR liegen unter der Grenze 2547 EUR.
-  assert.deepEqual(a.specials.map(s=>s.tax),[0,0]);
+  assert.deepEqual(a.specials.map(s=>s.tax),[36.65,-36.65]);
+  assert.equal(a.tax,0);
+  assert.deepEqual(calculateAT(atInputs({atGross:'3000'})).specials.map(s=>s.tax),[112.07,149.28]);
 });
 
 test('2027 LI verwendet zwölf Arbeitgeber-KK-Beiträge von 184 CHF und behält CHF-Abrechnung',()=>{
@@ -152,4 +154,41 @@ test('Unbekannte Jahre und fehlender 2027-ALV-Status werden nicht still ersetzt'
   assert.throws(()=>readInputs({...defaults,taxYear:'2028'}));
   assert.throws(()=>calculateAT({...atInputs(),employment:undefined}),/Dienstverhältnis/);
   assert.throws(()=>calculateAT({...atInputs(),year:undefined}),/Steuerjahr/);
+});
+
+test('2027 AT-Aufrollung erfolgt erst beim letzten Zahltag, auch im Kalender',()=>{
+  const jobAT=job('at',{atGross:'1450',atEmployment:'existing'});
+  assert.deepEqual(jobAT.plan.extras.map(r=>r.tax),[37.08,-37.08]);
+  const {months}=jobAT.timeline;
+  assert.equal(round(months[5].available-months[0].available),1200.93);
+  assert.equal(round(months[10].available-months[0].available),1275.09);
+});
+
+test('2027 AT: laufender Sachbezug verändert die ALV-Stufe der Sonderzahlungen nicht',()=>{
+  for(const [atEmployment,regular,special] of [['existing',398.88,336.26],['new',410.88,347.76]]){
+    const value=calculateAT(atInputs({atGross:'2300',atBenefit:'100',atEmployment}));
+    assert.equal(value.monthlySV,regular);
+    assert.deepEqual(value.specials.map(r=>r.sv),[special,special]);
+  }
+});
+
+test('LI: Jugend-OKP, AHV und PK wechseln in unterschiedlichen Jahren',()=>{
+  for(const [pensionAge,health,subsidy,ahv,pension] of [
+    ['li16',0,0,0,0],['liMinor',203.03,92,0,0],['liYouth',203.03,92,1207.5,0],
+    ['li20',203.03,92,1207.5,1950],['standard',394.51,184,1207.5,1950],
+  ]){
+    const a=job('li',{healthType:'local',pensionAge,liAnnual:'30000',fx:'1'});
+    assert.equal(a.inputs.li.health,health);
+    assert.equal(a.inputs.li.healthSubsidy,subsidy);
+    assert.equal(a.result.contributions.ahv,ahv);
+    assert.equal(a.result.contributions.pension,pension);
+    assert.equal(a.plan.regular.subsidyCHF,subsidy);
+    assert.equal(a.plan.regular.health,health);
+  }
+  assert.equal(job('li',{taxYear:'2026',healthType:'local',fx:'1',pensionAge:'liYouth'}).inputs.li.health,197.07);
+  assert.throws(()=>job('li',{healthType:'local',localHealthCHF:'0'}),/Prämie/);
+  const own=job('li',{healthType:'local',localHealthCHF:'195',fx:'1',pensionAge:'liYouth'});
+  assert.equal(own.inputs.li.health,195);
+  assert.equal(own.inputs.sources.health,'own');
+  assert.ok(!own.inputs.notes.some(note=>note.includes('203,03')));
 });

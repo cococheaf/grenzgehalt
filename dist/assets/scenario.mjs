@@ -1,10 +1,10 @@
-import { planningDefaults, foreignPlanningKeys, estimatedSwissPension, suggestedLocalPremium, liPublicWithholding } from './planning.mjs?v=4.26.0';
-import { TAX, taxForYear, calculationNotes } from './tax-data.mjs?v=4.26.0';
-import { parseNumber } from './numbers.mjs?v=4.26.0';
-import { calculateLI, calculateCH, calculateAT, round } from './calculator.mjs?v=4.26.0';
-import { CANTONS, swissAnnualSource } from './swiss.mjs?v=4.26.0';
+import { planningDefaults, foreignPlanningKeys, estimatedSwissPension, suggestedLocalPremium, liPublicWithholding } from './planning.mjs?v=4.26.1';
+import { TAX, taxForYear, calculationNotes } from './tax-data.mjs?v=4.26.1';
+import { parseNumber } from './numbers.mjs?v=4.26.1';
+import { calculateLI, calculateCH, calculateAT, round } from './calculator.mjs?v=4.26.1';
+import { CANTONS, swissAnnualSource } from './swiss.mjs?v=4.26.1';
 export const COUNTRIES=Object.freeze({li:{name:'Liechtenstein',code:'LI'},ch:{name:'Schweiz',code:'CH'}});
-export const MODEL=Object.freeze({version:'2027.2',pension:.065,pensionEntry:14700,nbu:1,ktg:.5,health:TAX.healthMonthly,subsidy:TAX.li.healthEmployerMonthly,chPensionEntry:22680});
+export const MODEL=Object.freeze({version:'2027.3',pension:.065,pensionEntry:14700,nbu:1,ktg:.5,health:TAX.healthMonthly,subsidy:TAX.li.healthEmployerMonthly,chPensionEntry:22680});
 export const defaults=Object.freeze({
   ...planningDefaults,taxYear:'2026',atEmployment:'new',
   calculatorCountry:'li',comparisonCountry:'at',foreignCountry:'li',healthType:'oegk',privateMonthly:'',privateDeductible:'',chCanton:'SG',chTariff:'A',chChildren:'0',chChurch:false,
@@ -16,6 +16,9 @@ export const defaults=Object.freeze({
 export function annualGross(value,period,payments){
   if(!Number.isFinite(value)||value<0||!['monthly','annual'].includes(period)||![12,13,14].includes(payments))throw new Error('Bitte einen gültigen Bruttobetrag und Bezugszeitraum wählen.');
   return period==='monthly'?round(value*payments):value;
+}
+export function insuredSalary(annual,bonus,mobility,meals){
+  return Math.min(round(annual+(mobility+meals)*12)+bonus,148200);
 }
 export function convertGross(value,from,to,payments){
   const annual=annualGross(value,from,payments);
@@ -52,7 +55,7 @@ export function sanitizeProfiles(profiles){
   }return safe;
 }
 const rules={atChurch:[0,100000,'Kirchenbeitrag'],atExpenses:[0,500000,'Werbungskosten'],liWorkload:[1,100,'Pensum'],chPriceFactor:[0.1,10,'Preisniveau'],mobilityCHF:[0,100000,'Mobilitätsbonus'],mealsCHF:[0,100000,'Essenszuschuss'],parkingCHF:[0,100000,'Parkplatz'],familyCashCHF:[0,100000,'Familienzulagen'],liAnnual:[0,5000000,'Brutto im Arbeitsland'],liBonus:[0,5000000,'Bonus'],fx:[0,10,'CHF/EUR-Kurs'],liDistance:[0,1000,'Pendlerstrecke Ausland'],liCosts:[0,100000,'Kosten Ausland'],atGross:[0,28000000,'Brutto Österreich'],atBenefit:[0,100000,'Sachbezug'],atFree:[0,100000,'Freibetrag'],atDistance:[0,1000,'Pendlerstrecke AT'],atCosts:[0,100000,'Kosten AT'],childrenYoung:[0,20,'Kinder unter 18'],childrenAdult:[0,20,'Kinder ab 18']};
-const choices={taxYear:['2026','2027'],atEmployment:['existing','new'],atPayments:['12','14'],liEmployer:['private','public'],liCivil:['single','married'],pensionAge:['standard','liMinor','liYouth','chUnder25','ch25','ch35','ch45','ch55'],chResidence:['at','ch'],chTaxMode:['withholding','ordinary'],foreignCountry:['li','ch'],healthType:['oegk','private','local'],chCanton:Object.keys(CANTONS),chTariff:['A','B','C','H'],chChildren:Array.from({length:10},(_,i)=>String(i)),liPayments:['12','13','14'],atPeriod:['monthly','annual'],atRegion:['vorarlberg','tirol','salzburg','oberoesterreich','niederoesterreich','wien','steiermark','kaernten','burgenland'],liPp:['none','small','large'],atPp:['none','small','large'],liDays:['0','4','8','11'],atDays:['0','4','8','11'],familyShare:['0','0.25','0.5','0.75','1']};
+const choices={taxYear:['2026','2027'],atEmployment:['existing','new'],atPayments:['12','14'],liEmployer:['private','public'],liCivil:['single','married'],pensionAge:['standard','li16','liMinor','liYouth','li20','ch18','chUnder25','chAge25','ch25','ch35','ch45','ch55'],chResidence:['at','ch'],chTaxMode:['withholding','ordinary'],foreignCountry:['li','ch'],healthType:['oegk','private','local'],chCanton:Object.keys(CANTONS),chTariff:['A','B','C','H'],chChildren:Array.from({length:10},(_,i)=>String(i)),liPayments:['12','13','14'],atPeriod:['monthly','annual'],atRegion:['vorarlberg','tirol','salzburg','oberoesterreich','niederoesterreich','wien','steiermark','kaernten','burgenland'],liPp:['none','small','large'],atPp:['none','small','large'],liDays:['0','4','8','11'],atDays:['0','4','8','11'],familyShare:['0','0.25','0.5','0.75','1']};
 choices.liRounding=['cent','nickel'];
 choices.contributionUnit=['percent','annual'];
 choices.foreignPeriod=['monthly','annual'];
@@ -110,8 +113,10 @@ export function readInputs(original,{swissData,scope='both'}={}){
   if(annual>5000000)throw new Error('Das hochgerechnete Vertrags-Jahresbrutto darf 5.000.000 CHF nicht überschreiten.');
   if(TAX.year===2026&&['0.25','0.75'].includes(raw.familyShare))throw new Error('Die Aufteilung 75/25 ist erst ab 2027 vorgesehen.');
   const ch=raw.foreignCountry==='ch';
-  const liMinor=!ch&&raw.pensionAge==='liMinor';
-  const liYouth=liMinor||!ch&&raw.pensionAge==='liYouth';
+  const liChild=!ch&&raw.pensionAge==='li16';
+  const liMinor=liChild||!ch&&raw.pensionAge==='liMinor';
+  const liBeforeSaving=liMinor||!ch&&raw.pensionAge==='liYouth';
+  const liYouth=!ch&&['liMinor','liYouth','li20'].includes(raw.pensionAge);
   const resident=ch&&raw.chResidence==='ch',publicLI=!ch&&raw.liEmployer==='public';
   const localHealth=resident||raw.healthType==='local',privateHealth=!localHealth&&raw.healthType==='private';
   const taxableExtras=(n.mobilityCHF+n.mealsCHF)*12, fullAnnual=round(annual+taxableExtras),gross=fullAnnual+n.liBonus;
@@ -124,7 +129,7 @@ export function readInputs(original,{swissData,scope='both'}={}){
     const premium=String(raw.localHealthCHF).trim()===''
       ? suggestedLocalPremium({country:raw.foreignCountry,resident,canton:raw.chCanton,age:raw.pensionAge,year:TAX.year})
       : parseNumber(raw.localHealthCHF);
-    if(!Number.isFinite(premium)||premium<=0||premium>100000)throw new Error('Bitte eine gültige monatliche OKP-/KVG-Prämie in CHF eingeben.');
+    if(!Number.isFinite(premium)||premium<0||premium===0&&!liChild||premium>100000)throw new Error('Bitte eine gültige monatliche OKP-/KVG-Prämie in CHF eingeben.');
     health=premium*n.fx;
     healthDeductible=health;
   }
@@ -137,16 +142,18 @@ export function readInputs(original,{swissData,scope='both'}={}){
   const pension=ch
     ? (raw.pensionAge==='standard'&&!resident ? (annual>TAX.swissPension.entry?round(annual*MODEL.pension):0)
       : estimatedSwissPension(annual,raw.pensionAge==='standard'?'ch35':raw.pensionAge,TAX.year))
-    : (annual>=TAX.li.pensionEntry&&!liYouth?round(annual*MODEL.pension):0);
-  const automatic={pension,nbuAnnual:round(Math.min(gross,148200)*MODEL.nbu/100),ktgAnnual:round(Math.min(gross,148200)*MODEL.ktg/100),health,healthSubsidy:ch?0:round(TAX.li.healthEmployerMonthly*n.liWorkload/100*(liYouth?.5:1)),special:annual*(Number(raw.liPayments)-12)/Number(raw.liPayments),sourceAnnual:publicLI?liPublicWithholding(gross,raw.liCivil):0,otherAnnual:0};
+    : (annual>=TAX.li.pensionEntry&&!liBeforeSaving?round(annual*MODEL.pension):0);
+  const insured=insuredSalary(annual,n.liBonus,n.mobilityCHF,n.mealsCHF);
+  const automatic={pension,nbuAnnual:round(insured*MODEL.nbu/100),ktgAnnual:round(insured*MODEL.ktg/100),health,healthSubsidy:ch||liChild?0:round(TAX.li.healthEmployerMonthly*n.liWorkload/100*(liYouth?.5:1)),special:annual*(Number(raw.liPayments)-12)/Number(raw.liPayments),sourceAnnual:publicLI?liPublicWithholding(gross,raw.liCivil):0,otherAnnual:0};
   const applied={...automatic},sources={};let ownCount=privateHealth?1:0;
   for(const field of Object.keys(EXACT_FIELDS)){
     const {key,label,max,percent,pensionMonth}=exactFieldMeta(field,raw);
     const own=exactFieldActive(field,raw)&&(raw.liExact===true||field==='exactSource'&&(publicLI||resident&&raw.chTaxMode==='ordinary'))&&String(raw[field]??'').trim()!=='';sources[key]=own?'own':'model';if(!own)continue;
     const value=parseNumber(percent?String(raw[field]).trim().replace(/%$/,'').trim():raw[field],!percent);if(!Number.isFinite(value)||value<0||value>max)throw new Error(percent?`${label}: Bitte einen Prozentsatz zwischen 0 und 10 eingeben.`:`${label}: Bitte einen gültigen positiven Betrag oder 0 eingeben.`);
     if(key==='health'&&value<=0)throw new Error('Der ÖGK-Beitrag muss größer als 0 sein. Für einen privaten Grundschutz bitte oben „Privatversicherung“ wählen.');
-    applied[key]=percent?round(Math.min(gross,148200)*value/100):pensionMonth?round(value*12):value;ownCount++;
+    applied[key]=percent?round(insured*value/100):pensionMonth?round(value*12):value;ownCount++;
   }
+  if(localHealth&&String(raw.localHealthCHF).trim()!==''){sources.health='own';ownCount++;}
   if(privateHealth){sources.health='own';healthDeductible=Math.min(healthDeductible,applied.health);}else healthDeductible=applied.health;
   if(applied.special>annual)throw new Error('Enthaltene Sonderzahlungen dürfen das Vertrags-Jahresbrutto nicht überschreiten.');
   if(gross>0&&applied.pension+applied.nbuAnnual+applied.ktgAnnual+applied.otherAnnual>gross)throw new Error('Die eingetragenen Arbeitnehmerbeiträge dürfen zusammen nicht höher als das Brutto sein.');
@@ -161,7 +168,7 @@ export function readInputs(original,{swissData,scope='both'}={}){
     if(sources.sourceAnnual!=='own')applied.sourceAnnual=automatic.sourceAnnual;
     if(applied.sourceAnnual>gross)throw new Error('Die Schweizer Quellensteuer darf das Brutto nicht überschreiten.');
   }
-  const inputs={raw:{...defaults,...original},scope,automatic,sources,ownCount,sourceQuote,sourcePending:scope!=='at'&&ch&&!sourceQuote&&sources.sourceAnnual!=='own',fieldCount:Object.keys(EXACT_FIELDS).filter(f=>exactFieldActive(f,raw)).length+(privateHealth?1:0),supplement,atSupplement,
+  const inputs={raw:{...defaults,...original},scope,automatic,sources,ownCount,sourceQuote,sourcePending:scope!=='at'&&ch&&!sourceQuote&&sources.sourceAnnual!=='own',fieldCount:Object.keys(EXACT_FIELDS).filter(f=>exactFieldActive(f,raw)).length+(privateHealth||localHealth?1:0),supplement,atSupplement,
     li:{...shared,pensionPayments:12,subsidyPayments:12,contractAnnual:annual,resident,publicLI,liMinor,ordinaryCH:resident&&raw.chTaxMode==='ordinary',taxableExtras,familyCashMonthly:n.familyCashCHF*n.fx,parkingMonthly:n.parkingCHF*n.fx,payments:Number(raw.liPayments),payrollRounding:!ch&&raw.liExact&&raw.liRounding==='nickel'?.05:.01,annualFeeKeys:raw.contributionUnit==='annual'?['nbuAnnual','ktgAnnual'].filter(k=>sources[k]==='own'):[],annual:fullAnnual,bonus:n.liBonus,fx:n.fx,nbu:MODEL.nbu,ktg:MODEL.ktg,...applied,nbuRate:sources.nbuAnnual==='own'&&raw.contributionUnit==='percent'?parseNumber(String(raw.exactNbu).replace(/%$/,'').trim(),false):MODEL.nbu,ktgRate:sources.ktgAnnual==='own'&&raw.contributionUnit==='percent'?parseNumber(String(raw.exactKtg).replace(/%$/,'').trim(),false):MODEL.ktg,healthDeductible,canton:raw.chCanton,extraCosts:n.liCosts,distance:n.liDistance,pendlerType:raw.liPp,days:Number(raw.liDays)},
     at:{...shared,employment:raw.atEmployment,payments:Number(raw.atPayments),gross:n.atGross,period:raw.atPeriod,region:raw.atRegion,benefit:n.atBenefit,taxFree:n.atFree,companyCar:raw.atCar,extraCosts:n.atCosts,distance:n.atDistance,pendlerType:raw.atPp,days:Number(raw.atDays)}};
   inputs.notes=calculationNotes(inputs);return inputs;

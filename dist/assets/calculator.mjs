@@ -1,6 +1,6 @@
-import { austrianDeductions } from './planning.mjs?v=4.26.0';
-import { roundedLIAnnual } from './payroll.mjs?v=4.26.0';
-import { taxForYear } from './tax-data.mjs?v=4.26.0';
+import { austrianDeductions } from './planning.mjs?v=4.26.1';
+import { roundedLIAnnual } from './payroll.mjs?v=4.26.1';
+import { taxForYear } from './tax-data.mjs?v=4.26.1';
 export const round = n => Math.round((n + Number.EPSILON) * 100) / 100;
 const positive = n => Math.max(0, n);
 export function tariff(income,year=2026) {
@@ -52,9 +52,12 @@ export function calculateAT(o) {
   const monthlyTax=round(annualRegularTax/12);
   let specialCapLeft=TAX.employee.specialCap, cumulativeNet=0, prevFixedTax=0, cumulativeGross=0;
   const sixth=(monthly+benefit)*2;
-  const specials=Array.from({length:payments-12},()=>{
+  const specials=Array.from({length:payments-12},(_,index)=>{
     const base=Math.min(monthly,specialCapLeft);
-    const specialSV=round(marginal?0:base*(TAX.employee.health+TAX.employee.pension+alvRate(svGross,o)));
+    // The historical 2026 AK model uses the regular ALV band including benefits.
+    // 2027 follows ÖGK: only cash paid as a special salary sets its own band.
+    const specialBand=o.year===2026?svGross:monthly;
+    const specialSV=round(marginal?0:base*(TAX.employee.health+TAX.employee.pension+alvRate(specialBand,o)));
     specialCapLeft=positive(specialCapLeft-base);
     const prevGross=cumulativeGross;cumulativeGross+=monthly;
     const privilegedGross=positive(Math.min(cumulativeGross,sixth)-Math.min(prevGross,sixth));
@@ -63,7 +66,10 @@ export function calculateAT(o) {
     const previousOverflow=specialFixedTax(cumulativeNet,o.year).overflow;
     cumulativeNet+=privilegedNet;
     const fixed=specialFixedTax(cumulativeNet,o.year);
-    const cappedFixedTax=o.year===2027&&sixth<=25000?Math.min(fixed.tax,.30*positive(cumulativeNet-TAX.special.assessmentFloor)):fixed.tax;
+    // § 77(4): optional recalculation on the final special payment only.
+    // 2026 retains the payroll-only treatment of the AK reference cases.
+    const rollUp=o.year===2027&&index===payments-13&&sixth<=25000;
+    const cappedFixedTax=rollUp?Math.min(fixed.tax,.30*positive(cumulativeNet-TAX.special.assessmentFloor)):fixed.tax;
     const currentFixedTax=sixth<=TAX.special.exemption?0:round(cappedFixedTax);
     const overflow=ordinaryNet+positive(fixed.overflow-previousOverflow);
     const ordinaryTax=overflow>0?positive(round(positive(tariff(taxable+overflow*12,o.year)-c.family-c.traffic-c.avab-pp.euro)/12)-monthlyTax):0;
@@ -80,6 +86,10 @@ export function calculateAT(o) {
   return {year:o.year,kind:'at',payments,gross,social,tax,net,assessmentRelief,available,average:available/12,monthlyGross:monthly,monthlySV:sv,monthlyTax,monthlyNet:round(monthly-sv-monthlyTax),specials,taxable,pp,credits:c,extraCosts:o.extraCosts*12,effective:(social+tax)/(gross||1)};
 }
 export function calculateLI(o){return calculateForeign(o,{...taxForYear(o.year).li,kind:'li'});}
+export function swissRegionalContribution(gross,canton,tax,months=12){
+  const base=canton==='SH'?Math.min(gross,tax.ch.alvCap*months/12):gross;
+  return round(base*(tax.chRegional[canton]||0));
+}
 export function calculateCH(o){return calculateForeign(o,{...taxForYear(o.year).ch,kind:'ch'});}
 function calculateForeign(o,p) {
   const TAX=taxForYear(o.year);
@@ -95,7 +105,7 @@ function calculateForeign(o,p) {
   if(o.liMinor)ahv=iv=fak=alv=0;
   for(const key of ['nbuAnnual','ktgAnnual'])if(o[key]!==undefined&&(typeof o[key]!=='number'||!Number.isFinite(o[key])||o[key]<0||o[key]>grossCHF))throw new Error('Ungültiger jährlicher Arbeitnehmerbeitrag.');
   let nbu=round(o.nbuAnnual??Math.min(grossCHF,p.accidentCap)*o.nbu/100),ktg=round(o.ktgAnnual??grossCHF*o.ktg/100);
-  const eo=round(grossCHF*(p.eo||0)),regional=p.kind==='ch'?round(grossCHF*(TAX.chRegional[o.canton]||0)):0;
+  const eo=round(grossCHF*(p.eo||0)),regional=p.kind==='ch'?swissRegionalContribution(grossCHF,o.canton,TAX):0;
   const other=o.otherAnnual??0;
   if(!Number.isFinite(other)||other<0||other>grossCHF)throw new Error('Ungültige sonstige Pflichtabgaben.');
   let roundedLedger=null;

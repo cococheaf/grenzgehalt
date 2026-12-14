@@ -1,5 +1,5 @@
-import { swissTariffYear } from './tax-data.mjs?v=4.26.0';
-import { round } from './calculator.mjs?v=4.26.0';
+import { swissTariffYear } from './tax-data.mjs?v=4.26.1';
+import { round } from './calculator.mjs?v=4.26.1';
 export const CANTONS=Object.freeze({AG:'Aargau',AI:'Appenzell Innerrhoden',AR:'Appenzell Ausserrhoden',BE:'Bern',BL:'Basel-Landschaft',BS:'Basel-Stadt',FR:'Freiburg',GE:'Genf',GL:'Glarus',GR:'Graubünden',JU:'Jura',LU:'Luzern',NE:'Neuenburg',NW:'Nidwalden',OW:'Obwalden',SG:'St. Gallen',SH:'Schaffhausen',SO:'Solothurn',SZ:'Schwyz',TG:'Thurgau',TI:'Tessin',UR:'Uri',VD:'Waadt',VS:'Wallis',ZG:'Zug',ZH:'Zürich'});
 export const ANNUAL_CANTONS=Object.freeze(['FR','GE','TI','VD','VS']);
 export async function decodeSwissTariff(packed,{year,canton}={}){
@@ -18,7 +18,9 @@ export function swissMonthlyTax(income,canton,code,data){
   if(!rows){actualCode=code.slice(0,2)+(code.endsWith('Y')?'N':'Y');rows=data.tables[actualCode];}
   if(!rows)throw new Error('Diese Schweizer Tarifkombination ist nicht verfügbar. Bitte Familienstand und Kinderabzug prüfen.');
   if(income===0)return {tax:0,rate:0,minimum:0,code:actualCode};
-  const cents=Math.ceil(income)*100; // Whole-franc upper bucket for planning, not a payroll rounding promise.
+  // Geneva starts each band at the round amount (7,500.00). The
+  // other cantons publish the next whole franc after the upper bound.
+  const cents=(canton==='GE'?Math.floor(income):Math.ceil(income))*100;
   let lo=0,hi=rows.length-1;
   while(lo<hi){const mid=Math.ceil((lo+hi)/2);if(rows[mid][0]<=cents)lo=mid;else hi=mid-1;}
   const [,basisPoints,minimumCents]=rows[lo],rate=basisPoints/10000,minimum=minimumCents/100;

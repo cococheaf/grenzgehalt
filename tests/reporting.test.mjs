@@ -76,3 +76,16 @@ test('Unvollständige, doppelte und ungültige Berichtsauswahl wird zurückgewie
  const j=job('at');for(const jobs of [[],[j,j],[j,j,j],[{...j,pending:true}],[{...j,timeline:{months:[]}}]])assert.throws(()=>buildReport(jobs));
  assert.throws(()=>buildReport([j],{period:'weekly'}));
 });
+
+test('Ein größerer Jahresabgleich wird auch nach einem Land mit bloßer Rundung richtig bezeichnet',()=>{
+ const raw={...defaults,taxYear:'2027',fx:'1,0749'};
+ const jobs=['li','at','ch'].map(country=>calculateCountry(raw,{},country,{swissData}));
+ for(const order of [jobs,[...jobs].reverse()]){
+  const report=buildReport(order);
+  const position=report.overview.find(r=>r.id==='settlement');
+  assert.equal(position.label,'Jahresabgleich');
+  assert.ok(position.values.ch>1000);
+  assert.match(renderReport(report),/weitere Quellensteuer/);
+  assert.match(reportCsv(report),/Jahresabgleich/);
+ }
+});

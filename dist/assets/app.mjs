@@ -1,22 +1,22 @@
-import { buildReport, renderReport, renderOverviewTable, renderLedgerTable, reportCsv } from './reporting.mjs?v=4.26.0';
-import { WORK_COUNTRIES, comparisonCountries, selectedCountries, switchPrimary, restoreCountryProfiles, countryInputs, calculateCountry, pairSummary, buildCountryComparison } from './country-workspace.mjs?v=4.26.0';
-import { buildComparisonTimeline } from './comparison-timeline.mjs?v=4.26.0';
-import { buildSalaryTimeline, buildAustrianTimeline, MONTHS, PAYDAY_NOTE } from './salary-timeline.mjs?v=4.26.0';
-import { OPTIONAL_FIELDS, optionalValues, hasOptionalValues, withoutOptionalValues } from './input-options.mjs?v=4.26.0';
-import { createRateController, FX_CACHE_KEY } from './exchange-rate.mjs?v=4.26.0';
-import { parseNumber } from './numbers.mjs?v=4.26.0';
-import { round, tariff } from './calculator.mjs?v=4.26.0';
-import { taxForYear, swissTariffYear, SOURCES, SOURCES_2027 } from './tax-data.mjs?v=4.26.0';
-import { MODEL, COUNTRIES, EXACT_FIELDS, PROFILE_KEYS, exactFieldMeta, exactDisplayValue, exactFieldActive, profileFrom, sanitizeProfiles, defaults, annualGross, convertGross, mergePayrollInputs, readInputs, readSnapshotInputs, sanitizeState, calculateScenario } from './scenario.mjs?v=4.26.0';
-import { liechtensteinPayslip, PAYSLIP_NOTE } from './payslip.mjs?v=4.26.0';
-import { CANTONS, decodeSwissTariff } from './swiss.mjs?v=4.26.0';
-import { displayPeriod, oppositePeriod } from './period.mjs?v=4.26.0';
-import { buildPaymentPlans, selectedPayment, paymentDifference, comparisonSummary, annualBudgetParts, PAYMENT_NOTE } from './payment-plan.mjs?v=4.26.0';
+import { buildReport, renderReport, renderOverviewTable, renderLedgerTable, reportCsv } from './reporting.mjs?v=4.26.1';
+import { WORK_COUNTRIES, comparisonCountries, selectedCountries, switchPrimary, restoreCountryProfiles, countryInputs, calculateCountry, pairSummary, buildCountryComparison } from './country-workspace.mjs?v=4.26.1';
+import { buildComparisonTimeline } from './comparison-timeline.mjs?v=4.26.1';
+import { buildSalaryTimeline, buildAustrianTimeline, MONTHS, PAYDAY_NOTE } from './salary-timeline.mjs?v=4.26.1';
+import { OPTIONAL_FIELDS, optionalValues, hasOptionalValues, withoutOptionalValues } from './input-options.mjs?v=4.26.1';
+import { createRateController, FX_CACHE_KEY } from './exchange-rate.mjs?v=4.26.1';
+import { parseNumber } from './numbers.mjs?v=4.26.1';
+import { round, tariff } from './calculator.mjs?v=4.26.1';
+import { taxForYear, swissTariffYear, SOURCES, SOURCES_2027 } from './tax-data.mjs?v=4.26.1';
+import { MODEL, COUNTRIES, EXACT_FIELDS, PROFILE_KEYS, exactFieldMeta, exactDisplayValue, exactFieldActive, profileFrom, sanitizeProfiles, defaults, annualGross, insuredSalary, convertGross, mergePayrollInputs, readInputs, readSnapshotInputs, sanitizeState, calculateScenario } from './scenario.mjs?v=4.26.1';
+import { liechtensteinPayslip, PAYSLIP_NOTE } from './payslip.mjs?v=4.26.1';
+import { CANTONS, decodeSwissTariff } from './swiss.mjs?v=4.26.1';
+import { displayPeriod, oppositePeriod } from './period.mjs?v=4.26.1';
+import { buildPaymentPlans, selectedPayment, paymentDifference, comparisonSummary, annualBudgetParts, PAYMENT_NOTE } from './payment-plan.mjs?v=4.26.1';
 
-import { liFamilyEstimate, suggestedLocalPremium } from './planning.mjs?v=4.26.0';
-import { shareHash, readShareHash } from './share.mjs?v=4.26.0';
+import { liFamilyEstimate, suggestedLocalPremium } from './planning.mjs?v=4.26.1';
+import { shareHash, readShareHash } from './share.mjs?v=4.26.1';
 
-const APP_VERSION='4.26.0';
+const APP_VERSION='4.26.1';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const form=$('#calculator-form'), result=$('#result-content');
 const integer=new Intl.NumberFormat('de-AT',{maximumFractionDigits:0});
@@ -28,7 +28,13 @@ const storageKey='grenzgehalt.v4.scenario';
 let comparisonPeriod='monthly',selectedPayMonth=0,reportDetail='compact';
 let resultCurrency='EUR',threeWay=false,sameGross=false;
 let view='calculator', last=null, example=true, toastTimer=null, fxReady=false,previousCountry='li',countryProfiles={},previousContributionUnit='percent',previousSalaryPeriods={foreignPeriod:'annual',atPeriod:'monthly'};
-const swissCache=new Map();
+const swissCache=new Map(),swissRetries=new Map();
+let alternateSwissTax='';
+const ordinarySwissTax=profile=>profile?.chResidence==='ch'&&profile.chTaxMode==='ordinary';
+function separateSwissTaxes(previous,next){
+ if(!previous||ordinarySwissTax(previous)===ordinarySwissTax(next))return;
+ [next.exactSource,alternateSwissTax]=[alternateSwissTax,previous.exactSource];
+}
 let optionDrafts={},renderingCountry=null,previousCalculatorCountry='li';
 const atPrimary=()=>rawState().calculatorCountry==='at';
 const primaryKey=()=>atPrimary()?'at':'foreign';
@@ -101,8 +107,9 @@ async function ensureSwissTariff(canton,year=Number(rawState().taxYear)){
   if(!CANTONS[canton])throw new Error('Ungültiger Schweizer Kanton.');
   const tariffYear=swissTariffYear(year,canton),key=swissCacheKey(canton,year);
   let entry=swissCache.get(key);if(entry?.data)return entry.data;if(entry?.error)throw entry.error;if(entry?.promise)return entry.promise;
+  const retry=swissRetries.get(key);
   entry={};swissCache.set(key,entry);
-  entry.promise=import(`./ch-tariffs-${tariffYear===2026?'':tariffYear+'-'}${canton.toLowerCase()}.mjs?v=4.26.0`).then(m=>decodeSwissTariff(m.default,{year:tariffYear,canton})).then(data=>{entry.data=data;return data;}).catch(error=>{entry.error=error;throw error;});return entry.promise;
+  entry.promise=import(`./ch-tariffs-${tariffYear===2026?'':tariffYear+'-'}${canton.toLowerCase()}.mjs?v=4.26.1${retry?'&retry='+retry:''}`).then(m=>decodeSwissTariff(m.default,{year:tariffYear,canton})).then(data=>{entry.data=data;return data;}).catch(error=>{entry.error=error;throw error;});return entry.promise;
 }
 
 const rateController=createRateController({
@@ -219,20 +226,21 @@ function syncTaxYear(raw){
  const tax=taxForYear(Number(raw.taxYear));
  $('#at-employment-field').hidden=tax.year!==2027;
  for(const option of $$('[data-family-2027]'))option.hidden=option.disabled=tax.year!==2027;
+ $('#avab-income-limit').textContent='Beim AVAB darf das Partnereinkommen '+tax.year+' höchstens '+tax.credits.partnerLimit.toLocaleString('de-DE')+' EUR betragen.';
  $('#family-share-hint').textContent=tax.year===2027
-  ? 'Ab 2027 gilt bei zwei Anspruchsberechtigten meist 75/25 oder 50/50. Der volle Bonus ist bei Kind unter vier Jahren, erhöhter Familienbeihilfe oder nur einem Anspruchsberechtigten möglich.'
+  ? 'Bei zwei Berechtigten gilt meist 75/25 oder 50/50. Bei einem Kind unter vier Jahren oder erhöhter Familienbeihilfe gilt 100/0 oder 50/50. Allein Berechtigte erhalten 100 %. Wähle den für deine Kinder zutreffenden Anteil.'
   : 'Den tatsächlich zustehenden Anteil wählen.';
  $('#tax-year-hint').textContent=tax.preview?'Vorschau · offene Werte sind beim Ergebnis gekennzeichnet.':'Gilt für Rechner und Vergleich.';
  $('#footer-version').textContent='Version '+APP_VERSION+' · Steuerjahr '+tax.year+(tax.preview?' · Vorschau':'');
  if(displayedYear!==tax.year){
   const sources=tax.preview?[...SOURCES_2027,...SOURCES]:SOURCES;
   $('#sources-list').innerHTML=sources.map(s=>`<a class="source-link" href="${esc(s.url)}" target="_blank" rel="noopener noreferrer"><div><h3>${esc(s.title)}</h3><p>${esc(s.detail)}</p></div><span aria-hidden="true">↗</span></a>`).join('');
-  $('#sources-date').textContent=tax.preview?'2027 · Vorschau · geprüft am 13. Dezember 2026':'2026 · geprüft am 25. Oktober 2026';
+  $('#sources-date').textContent=tax.preview?'2027 · Vorschau · geprüft am 14. Dezember 2026':'2026 · geprüft am 25. Oktober 2026';
   for(const [el,copy] of methodText){
    let text=copy;
    if(tax.preview){
     if(el.dataset.yearMethod==='li')text=text.replace('2026:','2027 · letzter bestätigter Beitragsstand:').replace('180,50 CHF','184,00 CHF').replace('14.700 CHF','14.940 CHF');
-    if(el.dataset.yearMethod==='ch')text=text.replace('2026:','2027 · letzter bestätigter Beitragsstand:').replace('22.680 CHF','23.040 CHF').replace('Wir verwenden die amtlichen ESTV-Lohntabellen 2026 für alle 26 Kantone mit Tarif A/B/C/H, Kinderabzug und Kirchensteuer.','Für 16 Kantone verwenden wir bereits die amtlichen ESTV-Lohntabellen 2027 mit Tarif A/B/C/H, Kinderabzug und Kirchensteuer. Für die übrigen Kantone wird der verwendete Tarifjahrgang 2026 im Ergebnis und Export ausgewiesen.');
+    if(el.dataset.yearMethod==='ch')text=text.replace('2026:','2027 · letzter bestätigter Beitragsstand:').replace('22.680 CHF','23.040 CHF').replace('Wir verwenden die amtlichen ESTV-Lohntabellen 2026 für alle 26 Kantone mit Tarif A/B/C/H, Kinderabzug und Kirchensteuer.','Für '+tax.swissTariffCantons.length+' Kantone verwenden wir bereits die amtlichen ESTV-Lohntabellen 2027 mit Tarif A/B/C/H, Kinderabzug und Kirchensteuer. Für die übrigen Kantone wird der verwendete Tarifjahrgang 2026 im Ergebnis und Export ausgewiesen.');
     if(el.dataset.yearMethod==='health')text=text.replace('565,25 EUR pro Monat (2026)','vorläufig dem zuletzt bestätigten Regelbeitrag von 565,25 EUR pro Monat (2026) für die Vorschau 2027');
    }
    el.innerHTML=text;
@@ -251,7 +259,7 @@ function syncCountryUi(){
   const raw=rawState(),c=COUNTRIES[raw.foreignCountry]||COUNTRIES.li,ch=raw.foreignCountry==='ch';
   const TAX=taxForYear(Number(raw.taxYear));syncTaxYear(raw);
   const resident=ch&&raw.chResidence==='ch',local=resident||raw.healthType==='local',priv=!local&&raw.healthType==='private';
-  $('#country-eyebrow').textContent=view==='help'?'HILFE ZUM RECHNER · STEUERJAHR '+raw.taxYear:view==='compare'?'VERFÜGBARES BUDGET · '+countryOrder().map(c=>countryName(c).toUpperCase()).join(' / '):atPrimary()?'WOHNEN & ARBEITEN IN ÖSTERREICH':'WOHNEN IN ÖSTERREICH · ARBEITEN '+(raw.calculatorCountry==='ch'?'IN DER SCHWEIZ':'IN LIECHTENSTEIN');
+  $('#country-eyebrow').textContent=view==='help'?'HILFE ZUM RECHNER · STEUERJAHR '+raw.taxYear:view==='compare'?'VERFÜGBARES BUDGET · '+countryOrder().map(c=>countryName(c).toUpperCase()).join(' / '):atPrimary()?'WOHNEN & ARBEITEN IN ÖSTERREICH':resident?'WOHNEN & ARBEITEN IN DER SCHWEIZ':'WOHNEN IN ÖSTERREICH · ARBEITEN '+(raw.calculatorCountry==='ch'?'IN DER SCHWEIZ':'IN LIECHTENSTEIN');
   $('.foreign-settings').dataset.country=raw.foreignCountry;$('#settings-country-code').textContent=`${c.code} / CHF`;$('.li-inputs .country-code').textContent=`${c.code} / CHF`;
   $('label[for="li-annual"]').textContent=`${raw.foreignPeriod==='monthly'?'Monatsbrutto':'Jahresbrutto'} ${ch?'in der Schweiz':'in Liechtenstein'}`;
   syncSalaryUi(raw);
@@ -266,7 +274,7 @@ function syncCountryUi(){
   $('#health-type option[value=local]').textContent=ch?'Schweizer Grundversicherung (KVG)':'Liechtensteinische Grundversicherung (OKP)';
   $('#local-health-fields').hidden=!local;
   $('#local-health-estimate').textContent=local&&CANTONS[raw.chCanton]
-    ? 'Richtwert '+(raw.foreignCountry==='li'?(['liMinor','liYouth'].includes(raw.pensionAge)?2026:raw.taxYear):TAX.swissPremiumYear)+': '+chf(suggestedLocalPremium({country:raw.foreignCountry,resident,canton:raw.chCanton,age:raw.pensionAge,year:TAX.year}))+' / Monat.'
+    ? 'Richtwert '+(raw.foreignCountry==='li'?raw.taxYear:TAX.swissPremiumYear)+': '+chf(suggestedLocalPremium({country:raw.foreignCountry,resident,canton:raw.chCanton,age:raw.pensionAge,year:TAX.year}))+' / Monat.'
     : '';
   for(const el of $$('[data-li-planning]'))el.hidden=ch;
   for(const option of $('#plan-pensionAge').options)option.hidden=option.value.startsWith('li')?ch:option.value.startsWith('ch')&&!ch;
@@ -292,7 +300,7 @@ function syncExactMode(inputs){
   $('label[for="exact-subsidy"]').textContent='Arbeitgeber-KK-Beitrag / Monat';
   $('#pension-help').textContent=raw.pensionPeriod==='monthly'?`PK = Pensionskasse. Dein Arbeitnehmerbeitrag × ${pensionCount} Zahlungen pro Jahr.`:`PK = Pensionskasse. Jahresgesamtbeitrag nur für deinen Arbeitnehmeranteil: Beitrag je Zahlung × ${pensionCount}. Der Arbeitgeberanteil ist kein weiterer Nettoabzug.`;
   $('#payroll-help').innerHTML=`Die Kürzel entsprechen deinem Lohnzettel. NBU und KTG als <strong>${raw.contributionUnit==='percent'?'Prozentsatz':'Jahresbetrag in CHF'}</strong> eintragen, PK als <strong>${raw.pensionPeriod==='monthly'?'Monatsbetrag':'Jahresbetrag'} in CHF</strong>. Leer = automatische Schätzung.`;
-  $('#li-mode-description').innerHTML=active?'<strong>Eigene Angaben ergänzen die Schätzung.</strong> Bekannte Werte unten eintragen; leere Felder bleiben automatisch berechnet.':`<strong>Abzüge werden geschätzt.</strong> Sozialversicherung, PK und ${raw.healthType==='private'?'deine private Grundprämie':'ÖGK'} sind berücksichtigt. Du brauchst keinen Lohnzettel.`;
+  $('#li-mode-description').innerHTML=active?'<strong>Eigene Angaben ergänzen die Schätzung.</strong> Bekannte Werte unten eintragen; leere Felder bleiben automatisch berechnet.':`<strong>Abzüge werden geschätzt.</strong> Sozialversicherung, PK und ${raw.foreignCountry==='ch'&&raw.chResidence==='ch'?'KVG':raw.healthType==='local'?(raw.foreignCountry==='ch'?'KVG':'OKP'):raw.healthType==='private'?'deine private Grundprämie':'ÖGK'} sind berücksichtigt. Du brauchst keinen Lohnzettel.`;
   const publicTax=raw.foreignCountry==='li'&&raw.liEmployer==='public';
   const ordinaryTax=raw.foreignCountry==='ch'&&raw.chResidence==='ch'&&raw.chTaxMode==='ordinary';
   const requiresTax=publicTax||ordinaryTax;
@@ -315,9 +323,9 @@ function syncExactMode(inputs){
 }
 function convertContributionUnit(){
   const next=form.elements.contributionUnit.value;if(next===previousContributionUnit)return;
-  const raw=rawState();let basis;try{basis=Math.min(annualGross(parseNumber(raw.liAnnual),raw.foreignPeriod,Number(raw.liPayments))+parseNumber(raw.liBonus),148200);}catch{basis=NaN;}
+  const raw=rawState();let basis;try{basis=insuredSalary(annualGross(parseNumber(raw.liAnnual),raw.foreignPeriod,Number(raw.liPayments)),parseNumber(raw.liBonus),parseNumber(raw.mobilityCHF),parseNumber(raw.mealsCHF));}catch{basis=NaN;}
   if(!Number.isFinite(basis)||basis<=0){form.elements.contributionUnit.value=previousContributionUnit;toast('Bitte zuerst ein positives Jahresbrutto eingeben.');return;}
-  for(const field of ['exactNbu','exactKtg']){const input=form.elements.namedItem(field);if(!input.value.trim())continue;const value=parseNumber(previousContributionUnit==='percent'?input.value.trim().replace(/%$/,'').trim():input.value,previousContributionUnit!=='percent');if(!Number.isFinite(value))continue;const converted=next==='percent'?value/basis*100:Math.round(basis*value)/100;input.value=converted.toLocaleString('de-AT',{maximumFractionDigits:next==='percent'?8:2});}
+  for(const field of ['exactNbu','exactKtg']){const input=form.elements.namedItem(field);if(!input.value.trim())continue;const value=parseNumber(previousContributionUnit==='percent'?input.value.trim().replace(/%$/,'').trim():input.value,previousContributionUnit!=='percent');if(!Number.isFinite(value))continue;const converted=next==='percent'?value/basis*100:round(basis*value/100);input.value=converted.toLocaleString('de-AT',{maximumFractionDigits:next==='percent'?8:2});}
   previousContributionUnit=next;
 }
 function contributionLines(v=payment('foreign')){
@@ -345,7 +353,7 @@ function currentReport(){
  const keys=reportCountries(),date=new Intl.DateTimeFormat('de-AT',{dateStyle:'long',timeStyle:'short',timeZone:'Europe/Vienna'}).format(new Date());
  return buildReport(keys.map(c=>last.byCountry[c]),{period:view==='compare'?comparisonPeriod:'monthly',date,example,fxNote:fxDescription()});
 }
-function yearOverview(){return `<details class="result-details overview-details annual-details"><summary><span>Jahresbudget & Sonderzahlungen<small>Zwölf normale Monate plus zusätzliche Bezüge</small></span><span aria-hidden="true">+</span></summary><div class="details-body"><div class="table-scroll">${renderOverviewTable(currentReport(),{annualParts:true})}</div><p class="table-note">Die hier gezeigten Beträge ergeben zusammen das Jahresbudget. Laufende Kosten und Krankenversicherung zählen zwölfmal.</p></div></details>`;}
+function yearOverview(){const report=currentReport();return `<details class="result-details overview-details annual-details"><summary><span>Jahresbudget & Sonderzahlungen<small>Zwölf normale Monate plus zusätzliche Bezüge</small></span><span aria-hidden="true">+</span></summary><div class="details-body"><div class="table-scroll">${renderOverviewTable(report,{annualParts:true})}</div><p class="table-note">Die hier gezeigten Beträge ergeben zusammen das Jahresbudget. Laufende Kosten und Krankenversicherung zählen zwölfmal.${report.creditAdjustment?' Beim Jahresabgleich wird weitere Quellensteuer angerechnet. Dadurch wird ein Teil der österreichischen Steuerrücklage frei.':''}</p></div></details>`;}
 function calculationOverview(){const keys=reportCountries();return `<details class="result-details overview-details calculation-details"><summary><span>Abrechnung & Steuerinfos<small>${keys.map(countryName).join(' / ')}</small></span><span aria-hidden="true">+</span></summary><div class="details-body">${keys.map(c=>`<section class="country-calculation" data-country="${c}">${jobDetails(c)}</section>`).join('')}</div></details>`;}
 function timelineHelp(){
  const keys=view==='compare'?countryOrder():[rawState().calculatorCountry];
@@ -401,10 +409,6 @@ function paydayBreakdown(key,month){
   ['Eigene laufende Kosten',-m.extraCosts],['Verfügbar',m.available]];
  return `<h3>${countryName(country)} · ${m.name}</h3>${!at?`<table><tbody>${[['Bruttogehalt',m.grossCHF],['Sozialversicherung & PK',-m.socialCHF],[job.result.publicLI?'LI-Steuer · Art. 19':'Quellensteuer',-m.sourceCHF],...(country==='li'?[['Arbeitgeber-KK-Beitrag',m.subsidyCHF]]:[]),['Auszahlung in CHF',m.payoutCHF]].map(([label,value])=>`<tr><td>${label}</td><td>${chf(value)}</td></tr>`).join('')}</tbody></table><p class="field-help">${chf(m.payoutCHF)} × ${job.inputs.li.fx.toLocaleString('de-AT',{maximumFractionDigits:8})} = ${eur(m.payout)}. CHF-Auszahlungen werden gemeinsam und erst zum Schluss umgerechnet.</p>`:''}<table><tbody>${cashRows.map(([label,value],i)=>periodRow(label,value,i===cashRows.length-1?'total':'')).join('')}</tbody></table>`;
 }
-function renderAustrianCalculator(){
- const v=last.plans.at.regular,annual=last.plans.at.annual;
- return `<section class="net-card" aria-label="Geschätztes Netto"><p class="net-structure">Österreich · 14 Bruttogehälter pro Jahr</p><p class="net-label">Verfügbar im normalen Monat</p><div class="net-main" aria-live="polite"><span class="approx">ca.</span> ${eur(v.available)}</div><p class="net-sub">Nach Sozialversicherung inklusive ÖGK, Lohnsteuer und deinen Kosten. 13. und 14. Gehalt separat im Jahresverlauf.</p><div class="net-bottom"><div><span>Jahresbudget inkl. 13. und 14. Gehalt</span><strong>ca. ${eur(annual.available)}</strong></div><div><span>Lohnsteuer / Monat</span><strong>${eur(v.tax)}</strong></div></div></section>${renderSalaryTimeline()}<p class="plan-note">${example?'Fiktive Beispielwerte. ':''}Steuerjahr 2026 · österreichische Berechnung gegen 45 AK-Referenzfälle geprüft. <button class="text-button" data-view="method">Annahmen & Quellen ↗</button></p><div class="compare-invite"><div><h3>Ein weiteres Gehaltsangebot?</h3><p>Beide verfügbaren Budgets und alle Zahltage vergleichen.</p></div><button class="button button-primary" data-view="compare">Gehälter vergleichen ↗</button></div><details class="result-details annual-details"><summary>Jahresbudget aufschlüsseln<span aria-hidden="true">+</span></summary><div class="details-body">${annualBudgetBreakdown()}</div></details>${atDetail()}`;
-}
 function renderCalculator(){
  const country=rawState().calculatorCountry,job=last.byCountry[country],month=job.plan.regular,year=job.plan.annual;
  const reserve=country!=='at'&&!job.result.resident&&!job.result.publicLI
@@ -434,14 +438,15 @@ function compareRows(){const rows=nativeComparisonLines();return rows.map(([labe
 function atDetail(){const TAX=taxForYear(last.inputs.at.year);const p=atDisplayPeriod(),a=last.at,v=payment('at'),monthly=p.code==='monthly',n=monthly?1:12;
  const taxBase=round(a.taxable/12),c=a.credits,pp=a.pp,annualTariff=round(tariff(a.taxable,a.year)),credit=c.family+c.traffic+c.avab+pp.euro;
  const rows=[['Brutto inkl. Sachbezug',round((a.monthlyGross+last.inputs.at.benefit)*n)],['Laufende Sozialversicherung',-round(a.monthlySV*n)],['Freibetrag',-round(last.inputs.at.taxFree*n)],['Werbungskostenpauschale',-round(TAX.credits.expenses*n/12)],['Pendlerpauschale',-round(pp.allowance*n/12)],['Steuerpflichtiger laufender Bezug',monthly?taxBase:a.taxable]];
- return `<details class="result-details at-detail"><summary>Österreich: Steuerinfos & Rechenweg · ${p.label}<span aria-hidden="true">+</span></summary><div class="details-body"><details class="result-details"><summary>So entsteht die laufende Lohnsteuer<span aria-hidden="true">+</span></summary><div class="details-body"><table><tbody>${rows.map(([label,value])=>periodRow(label,value)).join('')}</tbody></table>${a.assessmentRelief?`<p class="table-note">Geschätzte Entlastung aus der Veranlagung: ${eur(a.assessmentRelief)} / Jahr. Sie ist im Jahresbudget enthalten.</p>`:''}<p class="table-note">Die Tarifsteuer wird aus der jährlichen Bemessungsgrundlage von ${eur(a.taxable)} berechnet: ${eur(annualTariff)} Tarifsteuer − ${eur(credit)} Absetzbeträge und Pendlereuro. Nach Begrenzung auf mindestens 0 und Division durch zwölf: ${eur(a.monthlyTax)} Lohnsteuer im normalen Monat. Gerundete Monatswerte können Cent-Differenzen zur Jahresbasis ergeben.</p><table><thead><tr><th>Jährlicher Einkommensteil ${TAX.year}</th><th>Steuersatz</th></tr></thead><tbody>${TAX.brackets.map(([limit,rate],i)=>`<tr><td>${Number.isFinite(limit)?(i?'Über '+whole(TAX.brackets[i-1][0])+' bis ':'Bis ')+whole(limit)+' EUR':'Über '+whole(TAX.brackets[i-1][0])+' EUR'}</td><td>${whole(rate*100)} %</td></tr>`).join('')}</tbody></table></div></details><details class="result-details"><summary>Sozialversicherung & Sonderzahlungen<span aria-hidden="true">+</span></summary><div class="details-body"><p class="table-note">ÖGK-Krankenversicherung 3,87 %, Pension 10,25 %, Arbeitslosenversicherung einkommensabhängig bis 2,95 %, AK-Umlage 0,5 % und Wohnbauförderung ${last.inputs.at.region==='wien'?'0,75':'0,5'} %. Laufende Beitragsgrenze ${whole(TAX.employee.monthlyCap)} EUR pro Monat; Sonderzahlungen gemeinsam bis ${whole(TAX.employee.specialCap)} EUR pro Jahr.${TAX.preview?' Vorläufige ÖGK-Werte 2027. ALV-Staffel für '+(last.inputs.at.employment==='new'?'ab 2027 beginnende':'am 31.12.2026 bestehende')+' Dienstverhältnisse.':''} Die ÖGK ist bereits enthalten.</p><table><thead><tr><th>Bezug</th><th>Brutto EUR</th><th>SV EUR</th><th>Lohnsteuer EUR</th><th>Auszahlung EUR</th></tr></thead><tbody>${[last.plans.at.regular,...last.plans.at.extras].map(r=>`<tr><td>${r.label}</td><td>${eur(r.salaryGross)}</td><td>${eur(r.social)}</td><td>${eur(r.tax)}</td><td>${eur(r.payout)}</td></tr>`).join('')}</tbody></table><p class="table-note">${a.payments===12?'Zwölf laufende Bezüge ohne Sonderzahlungen.':'Zwölf laufende Bezüge, 13. und 14. Gehalt separat.'} Im Jahressechstel gelten für Sonderzahlungen ein Freibetrag von 620 EUR und danach gestaffelte Sätze (zunächst 6 %); Grenzen und Freigrenze werden berücksichtigt. Keine AK-Umlage oder Wohnbauförderung auf Sonderzahlungen. Zusatzversicherung und eigene Kosten werden zwölfmal vom laufenden Bezug abgezogen.</p></div></details><button class="text-button" data-view="method">Modellannahmen & amtliche Quellen ↗</button></div></details>`;
+ return `<details class="result-details at-detail"><summary>Österreich: Steuerinfos & Rechenweg · ${p.label}<span aria-hidden="true">+</span></summary><div class="details-body"><details class="result-details"><summary>So entsteht die laufende Lohnsteuer<span aria-hidden="true">+</span></summary><div class="details-body"><table><tbody>${rows.map(([label,value])=>periodRow(label,value)).join('')}</tbody></table>${a.assessmentRelief?`<p class="table-note">Geschätzte Entlastung aus der Veranlagung: ${eur(a.assessmentRelief)} / Jahr. Sie ist im Jahresbudget enthalten.</p>`:''}<p class="table-note">Die Tarifsteuer wird aus der jährlichen Bemessungsgrundlage von ${eur(a.taxable)} berechnet: ${eur(annualTariff)} Tarifsteuer − ${eur(credit)} Absetzbeträge und Pendlereuro. Nach Begrenzung auf mindestens 0 und Division durch zwölf: ${eur(a.monthlyTax)} Lohnsteuer im normalen Monat. Gerundete Monatswerte können Cent-Differenzen zur Jahresbasis ergeben.</p><table><thead><tr><th>Jährlicher Einkommensteil ${TAX.year}</th><th>Steuersatz</th></tr></thead><tbody>${TAX.brackets.map(([limit,rate],i)=>`<tr><td>${Number.isFinite(limit)?(i?'Über '+whole(TAX.brackets[i-1][0])+' bis ':'Bis ')+whole(limit)+' EUR':'Über '+whole(TAX.brackets[i-1][0])+' EUR'}</td><td>${whole(rate*100)} %</td></tr>`).join('')}</tbody></table></div></details><details class="result-details"><summary>Sozialversicherung & Sonderzahlungen<span aria-hidden="true">+</span></summary><div class="details-body"><p class="table-note">ÖGK-Krankenversicherung 3,87 %, Pension 10,25 %, Arbeitslosenversicherung einkommensabhängig bis 2,95 %, AK-Umlage 0,5 % und Wohnbauförderung ${last.inputs.at.region==='wien'?'0,75':'0,5'} %. Laufende Beitragsgrenze ${whole(TAX.employee.monthlyCap)} EUR pro Monat; Sonderzahlungen gemeinsam bis ${whole(TAX.employee.specialCap)} EUR pro Jahr.${TAX.preview?' Vorläufige ÖGK-Werte 2027. ALV-Staffel für '+(last.inputs.at.employment==='new'?'ab 2027 beginnende':'am 31.12.2026 bestehende')+' Dienstverhältnisse.':''} Die ÖGK ist bereits enthalten.</p><table><thead><tr><th>Bezug</th><th>Brutto EUR</th><th>SV EUR</th><th>Lohnsteuer EUR</th><th>Auszahlung EUR</th></tr></thead><tbody>${[last.plans.at.regular,...last.plans.at.extras].map(r=>`<tr><td>${r.label}</td><td>${eur(r.salaryGross)}</td><td>${eur(r.social)}</td><td>${eur(r.tax)}</td><td>${eur(r.payout)}</td></tr>`).join('')}</tbody></table><p class="table-note">${a.payments===12?'Zwölf laufende Bezüge ohne Sonderzahlungen.':'Zwölf laufende Bezüge, 13. und 14. Gehalt separat.'} Im Jahressechstel gelten für Sonderzahlungen ein Freibetrag von 620 EUR und danach gestaffelte Sätze (zunächst 6 %); Grenzen und Freigrenze werden berücksichtigt.${TAX.preview&&a.payments===14?' Der ALV-Satz jeder Sonderzahlung richtet sich nach deren Höhe ohne laufenden Sachbezug. Die Berechnung nimmt bei ganzjähriger Beschäftigung die optionale Aufrollung mit dem letzten Sonderbezug an. Eine Gutschrift erscheint als negative Lohnsteuer.':''} Keine AK-Umlage oder Wohnbauförderung auf Sonderzahlungen. Zusatzversicherung und eigene Kosten werden zwölfmal vom laufenden Bezug abgezogen.</p></div></details><button class="text-button" data-view="method">Modellannahmen & amtliche Quellen ↗</button></div></details>`;
 }
 function comparisonRows(){const c=pairSummary(last.byCountry[countryOrder()[0]],last.byCountry[countryOrder()[1]],comparisonPeriod),values=c.values,order=countryOrder();return [[countryName(order[0]),values[order[0]]],[countryName(order[1]),values[order[1]]],[`${countryCode(order[0])} minus ${countryCode(order[1])}`,round(values[order[0]]-values[order[1]])]];}
 function displayBudget(value, rate = parseNumber(rawState().fx,false)){
- return resultCurrency==='CHF'&&rate>0?chf(value/rate):eur(value);
+ return resultCurrency==='CHF'&&rate>0&&rate<=10?chf(value/rate):eur(value);
 }
 function currencyControl(){
- return `<label class="budget-currency">Budget anzeigen in <select id="budget-currency"><option value="EUR">Euro</option><option value="CHF" ${resultCurrency==='CHF'?'selected':''}>Franken</option></select></label>`;
+ const rate=parseNumber(rawState().fx,false),valid=rate>0&&rate<=10;
+ return `<label class="budget-currency">Budget anzeigen in <select id="budget-currency"><option value="EUR">Euro</option><option value="CHF" ${valid?(resultCurrency==='CHF'?'selected':''):'disabled'}>${valid?'Franken':'Franken · Kurs fehlt'}</option></select></label>`;
 }
 function comparisonProfile(raw,country){
  const profiles=savedProfiles();
@@ -462,7 +467,7 @@ function thirdCountryPanel(){
   <label class="check-label"><input type="checkbox" id="compare-three" ${threeWay?'checked':''}> ${countryName(country)} in die Gegenüberstellung aufnehmen</label>
   ${threeWay?`${country!=='at'?`<label class="check-label"><input type="checkbox" id="compare-same" ${sameGross?'checked':''}> Gleiches CHF-Vertragsbrutto als Szenario verwenden</label>`:''}
   ${sameGross&&country!=='at'?'<p class="table-note">Für das zusätzliche Land gelten Standardannahmen. Beim Schweizer Szenario wird der Kanton aus dem Schweizer Profil übernommen.</p>':''}
-  ${last.thirdError?`<p class="table-note" role="status">${esc(last.thirdError)}</p>`:''}${table}
+  ${last.thirdError?`<p class="table-note" role="status">${esc(last.thirdError)}</p>${country==='ch'&&last.thirdError.includes('konnte nicht geladen')?'<button type="button" class="text-button" data-retry-swiss>Tarif erneut laden</button>':''}`:''}${table}
   <button class="text-button" type="button" data-edit-comparison="${country}">Angaben für ${countryName(country)} bearbeiten ↗</button>`:''}</div></details>`;
 }
 function fxScenarioPanel(jobs){
@@ -535,17 +540,13 @@ function renderCompare(){
   ${planningResults()}
  </div>`;
 }
-function inputSummary(){
- const rows=[['Rechnerland',primaryName()],...(view==='compare'?[['Vergleichsland',countryName(rawState().comparisonCountry)]]:[]),['Steuerjahr',rawState().taxYear],['Anzeige','Normaler Monat; zusätzliche Gehälter separat']];
- for(const country of view==='compare'?countryOrder():[rawState().calculatorCountry]){
-  const job=last.byCountry[country],{raw,li,at}=job.inputs,code=countryCode(country);
-  if(country==='at')rows.push([code+' Bruttoeingabe',`${raw.atGross} EUR / ${raw.atPeriod==='monthly'?'Monat × '+raw.atPayments:'Jahr'}`],[code+' Bundesland',raw.atRegion],[code+' Grundversicherung','ÖGK in Sozialversicherung enthalten'],[code+' Zusatzversicherung',eur(job.inputs.atSupplement)+' / Monat'],[code+' eigene Kosten',eur(at.extraCosts)+' / Monat']);
-  else rows.push([code+' Bruttoeingabe',`${raw.liAnnual} CHF / ${raw.foreignPeriod==='monthly'?'Monat × '+raw.liPayments:'Jahr'}`],[code+' Vertrags-Jahresbrutto',chf(li.annual)],[code+' Grundversicherung',raw.healthType==='private'?'Private Grundversicherung':'ÖGK-Selbstversicherung'],[code+' Grundprämie',eur(li.health)+' / Monat'],[code+' KV-Pflichtanteil',eur(li.healthDeductible)+' / Monat'],[code+' Zusatzversicherung',eur(job.inputs.supplement)+' / Monat'],[code+' eigene Kosten',eur(li.extraCosts)+' / Monat'],[code+' EUR pro CHF',String(li.fx)],...(country==='ch'?[[code+' Kanton / Tarif',raw.chCanton+' / '+(job.inputs.sourceQuote?.code||raw.chTariff)+' · '+(job.inputs.sourceQuote?.year||raw.taxYear)]]:[]));
- }
- const raw=rawState();rows.push(['Kinder unter / ab 18',`${raw.childrenYoung} / ${raw.childrenAdult}`],['Familienbonus-Anteil',String(Number(raw.familyShare)*100)+' %'],['AVAB / AEAB',raw.avab?'Ja':'Nein']);return rows;
+function exportReady(){
+ if(last&&!last.thirdError)return true;
+ toast(last?.thirdError?'Vergleich unvollständig. '+last.thirdError:'Bitte zuerst gültige Gehaltsangaben eintragen.');
+ return false;
 }
 function updatePrint(){
- $('#print-report').innerHTML=last?renderReport(currentReport(),{detailed:reportDetail==='detailed',version:`Grenzgehalt ${APP_VERSION}`}):'';
+ $('#print-report').innerHTML=last&&!last.thirdError?renderReport(currentReport(),{detailed:reportDetail==='detailed',version:`Grenzgehalt ${APP_VERSION}`}):'';
 }
 function prepareReadableTables(root){
  for(const table of root.querySelectorAll('table')){
@@ -595,6 +596,17 @@ function syncHeroBudget(){
 
 function update(){syncCountryUi();syncExactMode();syncInputOptions();try{
  saveEditor();const raw=rawState(),countries=view==='compare'?countryOrder():[raw.calculatorCountry],jobs={};
+ if(!(parseNumber(raw.fx,false)>0&&parseNumber(raw.fx,false)<=10))resultCurrency='EUR';
+ const missing=countries.find(country=>{
+  const source=countryInputs(raw,countryProfiles,country);
+  return parseNumber(country==='at'?source.atGross:source.liAnnual)===0;
+ });
+ if(missing){
+  last=null;$('#validation').hidden=true;
+  $('#monthly-preview').textContent=$('#at-monthly-preview').textContent='—';
+  result.innerHTML=`<div class="results-empty"><h2>Gehalt für ${countryName(missing)} ergänzen.</h2><p>Trage dein Brutto ein, damit wir dein Budget berechnen können.</p>${missing!==editorCountry()?'<button class="button button-primary" data-view="calculator">Zum Rechner</button>':''}</div>`;
+  updatePrint();return;
+ }
  for(const country of countries){
   const source=countryInputs(raw,countryProfiles,country),job=calculateCountry(raw,countryProfiles,country,{swissData:cachedSwissTariff(source)?.data});jobs[country]=job;
   if(job.pending){
@@ -605,7 +617,6 @@ function update(){syncCountryUi();syncExactMode();syncInputOptions();try{
   }
  }
  const main=jobs[raw.calculatorCountry],edit=jobs[editorCountry()];if(edit)syncExactMode(edit.inputs);
- if(!(main.country==='at'?main.inputs.at.gross:main.inputs.li.annual)){last=null;$('#validation').hidden=true;result.innerHTML='<div class="results-empty"><h2>Beginne mit deinem Gehalt.</h2><p>Trage dein Brutto im Rechner ein.</p><button class="button button-primary" data-view="calculator">Zum Rechner</button></div>';updatePrint();return;}
  let thirdError='';
  if(view==='compare'&&threeWay){
   const country=Object.keys(WORK_COUNTRIES).find(key=>!countries.includes(key));
@@ -648,7 +659,7 @@ function exportFilename(extension,full=reportDetail==='detailed'){
 }
 let printPageTitle=null;
 function preparePrint(){
- if(!last)return;
+ if(!last||last.thirdError)return;
  if(printPageTitle===null)printPageTitle=document.title;
  document.title=exportFilename('pdf').slice(0,-4);updatePrint();
 }
@@ -729,7 +740,7 @@ async function offerPrintDonation(request){
 
 function requestSupportedExport(action){
  if(exportSupport.open)return;
- closeMenu();update();if(!last){toast('Bitte zuerst gültige Gehaltsangaben eintragen.');return;}
+ closeMenu();update();if(!exportReady())return;
  const request={action,donated:false,autoPrintAttempted:false};
  pendingExport=request;
  const print=action==='print',full=action==='json'||reportDetail==='detailed';
@@ -751,7 +762,7 @@ function requestSupportedExport(action){
 }
 
 function printReport(){
- update();if(!last){toast('Bitte zuerst gültige Gehaltsangaben eintragen.');return;}
+ update();if(!exportReady())return;
  preparePrint();try{window.print();}catch(error){restorePrintTitle();throw error;}
 }
 
@@ -812,7 +823,7 @@ exportPayPalForm.addEventListener('submit',()=>{
 });
 function download(blob,name){const url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download=name;document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 function exportData(type){
- update();if(!last){toast('Bitte zuerst gültige Gehaltsangaben eintragen.');return;}
+ update();if(!exportReady())return;
  const raw=rawState(),keys=reportCountries();
  if(type==='json'){
   const payload={schema:'grenzgehalt/4',version:APP_VERSION,model:MODEL.version,year:Number(rawState().taxYear),resultCurrency,threeWay,sameGross,createdAt:new Date().toISOString(),approximate:true,dataStatus:{preview:currentReport().preview,notes:currentReport().notes},example,view:view==='compare'?'compare':'calculator',country:raw.calculatorCountry,comparisonCountry:raw.comparisonCountry,inputs:raw,countryProfiles:savedProfiles(),exchangeRate:rateController.metadata(),comparisonPeriod,selectedPayMonth,headline:{basis:'regular_month',country:raw.calculatorCountry,currency:'EUR',available:last.byCountry[raw.calculatorCountry].plan.regular.available},payment_plans:Object.fromEntries(keys.map(c=>[c,last.byCountry[c].plan])),monthly_timeline:last.timeline,country_timelines:Object.fromEntries(keys.map(c=>[c,last.byCountry[c].timeline])),comparison_timeline:last.comparisonTimeline,comparison:view==='compare'?pairSummary(last.byCountry[keys[0]],last.byCountry[keys[1]],comparisonPeriod):null,display:Object.fromEntries(keys.map(c=>[c,{...jobPeriod(c),currency:WORK_COUNTRIES[c].currency,values:selectedPayment(last.byCountry[c].plan,jobPeriod(c).code)}])),annual_budget_parts:Object.fromEntries(keys.map(c=>[c,annualBudgetParts(last.byCountry[c].plan)])),country_calculations:Object.fromEntries(keys.map(c=>[c,{applied:last.byCountry[c].inputs,result:last.byCountry[c].result}])),cash_conversion:'Jede CHF-Abrechnung zuerst; fertige Arbeitgeberauszahlung einmal in EUR. Österreich bleibt in EUR. Der Vergleich übernimmt fertige Budgets.',payment_note:PAYMENT_NOTE};
@@ -830,6 +841,27 @@ function scenarioSnapshot(){
   resultCurrency,threeWay,sameGross,example,exchangeRate:rateController.metadata(),
  };
 }
+// A shared link represents the current calculation. Keep other saved jobs
+// on this device, including a third job replaced by an equal-salary scenario.
+function sharedSnapshot(){
+ const snapshot=scenarioSnapshot(),keys=reportCountries(),raw=snapshot.inputs;
+ snapshot.threeWay=keys.length===3;
+ snapshot.sameGross=snapshot.threeWay&&sameGross;
+ snapshot.countryProfiles={};
+ for(const key of keys){
+  if(key!=='at')snapshot.countryProfiles[key]=profileFrom(last.byCountry[key].inputs.raw);
+ }
+ if(!keys.includes('at')){
+  for(const name of Object.keys(defaults)){
+   if(name.startsWith('at')&&!['atChurch','atExpenses'].includes(name))raw[name]=defaults[name];
+  }
+  raw.atGross='';
+ }
+ const editor=keys.includes(raw.foreignCountry)?raw.foreignCountry:keys.find(key=>key!=='at');
+ Object.assign(raw,editor?snapshot.countryProfiles[editor]:profileFrom({...defaults,liAnnual:''}));
+ raw.foreignCountry=editor||defaults.foreignCountry;
+ return snapshot;
+}
 function applySnapshot(data){
  const safe=readSnapshotInputs(data);
  const profiles=restoreCountryProfiles(safe,data.countryProfiles);
@@ -838,6 +870,7 @@ function applySnapshot(data){
  resultCurrency=data.resultCurrency==='CHF'?'CHF':'EUR';
  threeWay=data.threeWay===true;
  sameGross=data.sameGross===true;
+ alternateSwissTax='';
  applyState(safe);
  countryProfiles=profiles;
  previousCountry=safe.foreignCountry;
@@ -850,14 +883,14 @@ const shareDialog=$('#share-dialog');
 $('#share-button').addEventListener('click',()=>{
  closeMenu();
  update();
- if(!last){toast('Bitte zuerst gültige Gehaltsangaben eintragen.');return;}
+ if(!exportReady())return;
  $('#share-fallback').hidden=true;
  shareDialog.showModal();
 });
 $('#share-confirm').addEventListener('click',async()=>{
  try{
   const url=new URL(location.pathname,location.origin);
-  url.hash=shareHash(scenarioSnapshot());
+  url.hash=shareHash(sharedSnapshot());
   try{
    await navigator.clipboard.writeText(url.href);
    shareDialog.close();
@@ -923,6 +956,7 @@ function applyGuide(){
    ...(country==='ch'?{chResidence:guide.residence,chCanton:guide.canton}:{}),
   };
  }
+ if(profiles.ch)separateSwissTaxes(savedProfiles().ch,profiles.ch);
  const foreign=guide.country==='at'?(guide.compare||raw.foreignCountry):guide.country;
  applyState({...state,...(profiles[foreign]||profileFrom(defaults)),foreignCountry:foreign});
  countryProfiles=profiles;
@@ -992,9 +1026,29 @@ result.addEventListener('click',event=>{
  field.click();
  $(country==='at'?'#at-gross':'#li-annual').focus();
 });
-function exampleState(){const country=rawState().foreignCountry,calculatorCountry=rawState().calculatorCountry;applyState({...defaults,taxYear:rawState().taxYear,calculatorCountry,foreignCountry:country});previousCountry=country;example=true;rateController.restore({source:'example',automatic:true});restoreInputOptions();update();void rateController.setAutomatic(true);toast('Fiktive Beispielrechnung geladen.');}
+function resetWorkspace(useExample){
+ const {calculatorCountry,comparisonCountry,foreignCountry,taxYear}=rawState();
+ const state={...defaults,calculatorCountry,comparisonCountry,foreignCountry,taxYear};
+ if(!useExample){
+  state.liAnnual=state.atGross='';
+  $('#remember').checked=false;
+  try{localStorage.removeItem(storageKey);}catch{}
+ }
+ countryProfiles={li:profileFrom(state),ch:profileFrom(state)};
+ alternateSwissTax='';
+ threeWay=sameGross=false;
+ comparisonPeriod='monthly';selectedPayMonth=0;resultCurrency='EUR';
+ applyState(state);
+ previousCountry=foreignCountry;
+ example=useExample;
+ rateController.restore({source:'example',automatic:true});
+ restoreInputOptions();update();void rateController.setAutomatic(true);
+ if(!useExample)$(editorCountry()==='at'?'#at-gross':'#li-annual').focus();
+ toast(useExample?'Fiktive Beispielrechnung geladen.':'Angaben zurückgesetzt.');
+}
+function exampleState(){resetWorkspace(true);}
 document.addEventListener('change',event=>{if(event.target.name==='comparisonPeriod'&&['monthly','annual'].includes(event.target.value)){comparisonPeriod=event.target.value;update();result.querySelector('[name="comparisonPeriod"]:checked')?.focus({preventScroll:true});}});
-document.addEventListener('click',event=>{const monthButton=event.target.closest('[data-pay-month]');if(monthButton&&last){selectedPayMonth=Number(monthButton.dataset.payMonth);for(const button of $$('[data-pay-month]')){const selected=Number(button.dataset.payMonth)===selectedPayMonth;button.classList.toggle('selected',selected);button.setAttribute('aria-pressed',String(selected));}$('#payday-detail').innerHTML=view==='compare'?comparisonMonthDetail():timelineMonthDetail();syncDisclosureIcons($('#payday-detail'));persist();}const nav=event.target.closest('[data-view]');if(nav){event.preventDefault();changeView(nav.dataset.view,true);}if(event.target.closest('[data-result]')){update();$('#results-panel').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth',block:'start'});}if(event.target.closest('[data-example]'))exampleState();if(event.target.closest('[data-reset-special]')){form.elements.specialOverride.checked=false;form.elements.exactSpecial.value='';example=false;update();toast('Sonderzahlungen werden wieder aus der Gehaltsanzahl berechnet.');}if(event.target.closest('[data-retry-swiss]')){for(const canton of [...swissCache.keys()])if(swissCache.get(canton)?.error)swissCache.delete(canton);update();}if(!event.target.closest('.export-wrap'))closeMenu();});
+document.addEventListener('click',event=>{const monthButton=event.target.closest('[data-pay-month]');if(monthButton&&last){selectedPayMonth=Number(monthButton.dataset.payMonth);for(const button of $$('[data-pay-month]')){const selected=Number(button.dataset.payMonth)===selectedPayMonth;button.classList.toggle('selected',selected);button.setAttribute('aria-pressed',String(selected));}$('#payday-detail').innerHTML=view==='compare'?comparisonMonthDetail():timelineMonthDetail();syncDisclosureIcons($('#payday-detail'));persist();}const nav=event.target.closest('[data-view]');if(nav){event.preventDefault();changeView(nav.dataset.view,true);}if(event.target.closest('[data-result]')){update();$('#results-panel').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth',block:'start'});}if(event.target.closest('[data-example]'))exampleState();if(event.target.closest('[data-reset-special]')){form.elements.specialOverride.checked=false;form.elements.exactSpecial.value='';example=false;update();toast('Sonderzahlungen werden wieder aus der Gehaltsanzahl berechnet.');}if(event.target.closest('[data-retry-swiss]')){for(const canton of [...swissCache.keys()])if(swissCache.get(canton)?.error){swissCache.delete(canton);swissRetries.set(canton,(swissRetries.get(canton)||0)+1);}update();}if(!event.target.closest('.export-wrap'))closeMenu();});
 $('#export-toggle').addEventListener('click',()=>{const open=$('#export-menu').hidden;$('#export-menu').hidden=!open;$('#export-toggle').setAttribute('aria-expanded',String(open));if(open)$('#report-detail').focus();});
 document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!$('#export-menu').hidden){closeMenu();$('#export-toggle').focus();}if(!$('#export-menu').hidden&&event.target.tagName!=='SELECT'&&['ArrowDown','ArrowUp'].includes(event.key)){event.preventDefault();const options=$$('#export-menu button');let i=options.indexOf(document.activeElement);i=(i+(event.key==='ArrowDown'?1:-1)+options.length)%options.length;options[i].focus();}});
 $('#report-detail').addEventListener('change',event=>{reportDetail=event.target.value==='detailed'?'detailed':'compact';updatePrint();});
@@ -1010,17 +1064,41 @@ $('#import-file').addEventListener('change',async event=>{const file=event.targe
     const current=rawState(),profiles=savedProfiles(),base={...current,taxYear:String(data.year),...(current.foreignCountry==='li'?{}:profiles.li||profileFrom(defaults)),foreignCountry:'li'},safe=mergePayrollInputs({...base,calculatorCountry:'li'},data.inputs),candidate=readInputs(safe);
     calculateScenario(candidate);countryProfiles=profiles;applyState(safe);previousCountry='li';example=false;changeView('calculator');toast('Lohnzetteldaten übernommen. Versicherung, Kosten, Österreich und Wechselkurs bleiben erhalten.');return;
   }
-  const legacy=data.model!==MODEL.version,safe=readSnapshotInputs(data);const profiles=restoreCountryProfiles(safe,data.countryProfiles);for(const country of data.view==='compare'?[safe.calculatorCountry,safe.comparisonCountry]:[safe.calculatorCountry]){const source=countryInputs(safe,profiles,country),tariff=country==='ch'?await ensureSwissTariff(source.chCanton,Number(source.taxYear)):null;calculateCountry(safe,profiles,country,{swissData:tariff});}
+  const legacy=data.model!==MODEL.version,safe=readSnapshotInputs(data);const profiles=restoreCountryProfiles(safe,data.countryProfiles);for(const country of data.view==='compare'?[safe.calculatorCountry,safe.comparisonCountry]:[safe.calculatorCountry]){
+    const job=calculateCountry(safe,profiles,country);
+    if(job.pending){
+      const source=job.inputs.raw,swissData=await ensureSwissTariff(source.chCanton,Number(source.taxYear));
+      calculateCountry(safe,profiles,country,{swissData});
+    }
+  }
   applySnapshot({...data,inputs:safe,countryProfiles:profiles});
   toast(legacy?'Berechnung für '+data.year+' geladen und mit dem aktuellen Datenstand neu berechnet.':'Berechnung geladen und neu berechnet.');
 }catch(error){toast(error instanceof SyntaxError?'Die Datei ist kein gültiges JSON.':error.message);}finally{event.target.value='';}});
-$('#tax-year').addEventListener('change',()=>{if(rawState().taxYear==='2026'&&['0.25','0.75'].includes(form.elements.familyShare.value))form.elements.familyShare.value='0.5';example=false;update();toast('Steuerjahr geändert. Eigene Lohnzettelwerte und Prämien bitte für das gewählte Jahr prüfen.');});
+$('#tax-year').addEventListener('change',()=>{
+ let normalized=false;
+ if(rawState().taxYear==='2026'){
+  const draft=optionDrafts['shared:family'];
+  if(['0.25','0.75'].includes(form.elements.familyShare.value)){form.elements.familyShare.value='0.5';normalized=true;}
+  if(['0.25','0.75'].includes(draft?.familyShare)){draft.familyShare='0.5';normalized=true;}
+ }
+ example=false;update();
+ toast(normalized?'Für 2026 wurde der Familienbonus auf 50 % gesetzt. Bitte den Anteil prüfen.':'Steuerjahr geändert. Eigene Lohnzettelwerte und Prämien bitte für das gewählte Jahr prüfen.');
+});
+function syncSwissTaxInput(event){
+ if(!['chTaxMode','chResidence'].includes(event.target.name))return;
+ const raw=rawState();
+ if(raw.foreignCountry!=='ch')return;
+ separateSwissTaxes(countryProfiles.ch,raw);
+ form.elements.exactSource.value=raw.exactSource;
+}
+form.addEventListener('input',syncSwissTaxInput);
+form.addEventListener('change',syncSwissTaxInput);
 form.addEventListener('submit',event=>event.preventDefault());
 form.addEventListener('input',event=>{if(['calculatorCountry','comparisonCountry'].includes(event.target.name)||event.target.dataset.inputOption||['remember','fx-auto'].includes(event.target.id))return;example=false;if(['foreignPeriod','atPeriod'].includes(event.target.name))convertSalaryPeriod(event.target.name);if(event.target.name==='contributionUnit')convertContributionUnit();if(event.target.name==='fx'){rateController.manualEdit();return;}update();});
 form.addEventListener('change',event=>{if(['calculatorCountry','comparisonCountry'].includes(event.target.name))return;if(event.target.dataset.inputOption){toggleInputOption(event.target);return;}if(['remember','fx-auto'].includes(event.target.id))return;example=false;if(['foreignPeriod','atPeriod'].includes(event.target.name))convertSalaryPeriod(event.target.name);if(event.target.name==='contributionUnit')convertContributionUnit();update();});
 $('#remember').addEventListener('change',event=>{try{if(event.target.checked){update();persist();toast('Angaben werden auf diesem Gerät gespeichert.');}else{localStorage.removeItem(storageKey);toast('Gespeicherte Angaben wurden entfernt.');}}catch{event.target.checked=false;toast('Lokale Speicherung wird nicht unterstützt.');}});
 $('#example-button').addEventListener('click',exampleState);
-$('#clear-button').addEventListener('click',()=>{const country=rawState().foreignCountry,calculatorCountry=rawState().calculatorCountry;applyState({...defaults,taxYear:rawState().taxYear,calculatorCountry,foreignCountry:country,liAnnual:'',liBonus:'0',atGross:'0'});countryProfiles={};previousCountry=country;example=false;try{localStorage.removeItem(storageKey);}catch{}$('#remember').checked=false;rateController.restore({source:'example',automatic:true});restoreInputOptions();update();void rateController.setAutomatic(true);$(atPrimary()?'#at-gross':'#li-annual').focus();toast('Angaben zurückgesetzt.');});
+$('#clear-button').addEventListener('click',()=>resetWorkspace(false));
 const textSizeKey='grenzgehalt.textSize';
 function setTextSize(value){
  const size=['100','115','130','150'].includes(value)?value:'100';

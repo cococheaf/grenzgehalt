@@ -25,7 +25,7 @@ function job(canton,year=2027,extra={}){
 }
 
 test('Veröffentlichte 2027-Kantone stimmen mit den geprüften Quelldateien überein',()=>{
-  assert.equal(Object.keys(metadata.cantons).length,16);
+  assert.equal(Object.keys(metadata.cantons).length,21);
   assert.deepEqual([...taxForYear(2027).swissTariffCantons].sort(),Object.keys(metadata.cantons).sort());
   for(const canton of Object.keys(CANTONS)){
     assert.equal(swissTariffYear(2026,canton),2026);
@@ -38,7 +38,9 @@ test('Veröffentlichte 2027-Kantone stimmen mit den geprüften Quelldateien übe
 });
 
 for(const canton of Object.keys(tariffs))test(`2027 ${canton}: vier Tarifkombinationen stimmen mit Original-Records überein`,()=>{
-  for(const c of oracle.cases.filter(c=>c.canton===canton)){
+  const cases=oracle.cases.filter(c=>c.canton===canton);
+  assert.equal(cases.length,4);
+  for(const c of cases){
     const result=swissMonthlyTax(c.income,canton,c.code,tariffs[canton]);
     assert.equal(result.tax,c.tax,c.code+' / '+c.income);
     assert.equal(result.code,c.actualCode);
@@ -111,4 +113,36 @@ test('LI-PK-Eintrittsschwelle 2027 gilt erst ab 14.940 CHF; 2026 behält 14.700 
   assert.ok(old.inputs.li.pension>0);
   assert.equal(fresh.inputs.li.pension,0);
   assert.equal(threshold.inputs.li.pension,971.1);
+});
+
+for(const year of [2026,2027])test(year+' BAG: Alter 18, 19–24, 25 und ab 26 bei Wohnsitz CH und AT',async()=>{
+  const values=JSON.parse(await readFile(new URL('../docs/swiss/premiums-'+year+'.json',import.meta.url)));
+  assert.deepEqual(Object.keys(values.residenceCH.premiums).sort(),Object.keys(CANTONS).sort());
+  assert.equal(Object.values(values.residenceAT.childTariffs).sort((a,b)=>a-b)[6],values.residenceAT.premiums[2]);
+  for(const canton of Object.keys(CANTONS))for(const resident of [true,false]){
+    const rates=resident?values.residenceCH.premiums[canton]:values.residenceAT.premiums;
+    for(const [age,index] of [['ch18',2],['chUnder25',1],['chAge25',1],['ch25',0]]){
+      assert.equal(suggestedLocalPremium({year,country:'ch',resident,canton,age}),rates[index],canton+' '+age);
+    }
+  }
+  const career=pensionAge=>job('FR',year,{pensionAge,healthType:'local',fx:'1'}).inputs.li;
+  assert.equal(career('chUnder25').pension,0);
+  assert.equal(career('chAge25').health,429.2);
+  assert.ok(career('chAge25').pension>0);
+  assert.equal(career('chAge25').pension,career('ch25').pension);
+});
+
+test('SH: Sozialfonds auf den ALV-Lohn begrenzt, auch bei Sonderzahlungen',()=>{
+  for(const [liAnnual,annual,monthly] of [['100000',40,3.08],['240000',59.28,4.94]]){
+    const sh=job('SH',2027,{liAnnual});
+    assert.equal(sh.result.contributions.regional,annual);
+    assert.equal(sh.plan.regular.contributions.regional,monthly);
+  }
+});
+
+test('Genf: die Tarifstufe beginnt erst beim glatten Grenzbetrag (amtliche Tabelle A0, Seite 3)',()=>{
+  assert.equal(swissMonthlyTax(7499.95,'GE','A0N',tariffs.GE).rate,.1216);
+  assert.equal(swissMonthlyTax(7500,'GE','A0N',tariffs.GE).rate,.1223);
+  assert.equal(job('GE',2027,{liAnnual:'89999',liPayments:'12'}).inputs.sourceQuote.rate,.1216);
+  assert.equal(job('GE',2027,{liAnnual:'90000',liPayments:'12'}).inputs.sourceQuote.rate,.1223);
 });

@@ -1,114 +1,141 @@
 {
   "year": 2027,
-  "verified": "2026-12-13",
+  "verified": "2026-12-14",
   "residenceCH": {
-    "source": "https://cms.news.admin.ch/fileservice/sdweb-docs-prod-nsbcch-files/files/2026/09/29/f21880a8-516b-414a-8044-15f6e1c84c18.pdf",
+    "source": "https://www.bag.admin.ch/dam/de/sd-web/J6IJ1GWn3TP9/kantonale%20monatliche%20mittlere%20Pr%C3%A4mie%20pro%20Altersklasse_PG2027.pdf",
     "sha256": "8f325516396dac9b342fa37972368b4b298cd554a955ba971a24166b0945bec5",
-    "basis": "Mittlere monatliche Prämie, alle Franchisen und Modelle; Erwachsene ab 26 und junge Erwachsene 19–25",
+    "page": 1,
+    "basis": "Mittlere monatliche Prämie in CHF über alle Franchisen und Modelle für Erwachsene ab 26, junge Erwachsene von 19 bis 25 sowie Kinder bis 18 Jahre",
     "premiums": {
       "AG": [
         464.7,
-        315.9
+        315.9,
+        121.3
       ],
       "AI": [
         340.5,
-        225.8
+        225.8,
+        92.2
       ],
       "AR": [
         422.3,
-        289.0
+        289.0,
+        110.2
       ],
       "BE": [
         494.4,
-        336.7
+        336.7,
+        125.8
       ],
       "BL": [
         544.5,
-        375.2
+        375.2,
+        142.2
       ],
       "BS": [
         570.6,
-        408.5
+        408.5,
+        155.2
       ],
       "FR": [
         465.5,
-        318.1
+        318.1,
+        120.1
       ],
       "GE": [
         610.6,
-        453.0
+        453.0,
+        157.7
       ],
       "GL": [
         426.5,
-        288.0
+        288.0,
+        117.2
       ],
       "GR": [
         415.6,
-        291.9
+        291.9,
+        111.4
       ],
       "JU": [
         551.0,
-        346.1
+        346.1,
+        134.8
       ],
       "LU": [
         422.2,
-        284.5
+        284.5,
+        109.1
       ],
       "NE": [
         558.8,
-        377.6
+        377.6,
+        140.8
       ],
       "NW": [
         397.2,
-        269.6
+        269.6,
+        101.3
       ],
       "OW": [
         386.7,
-        262.6
+        262.6,
+        99.4
       ],
       "SG": [
         427.4,
-        291.0
+        291.0,
+        112.8
       ],
       "SH": [
         470.6,
-        329.3
+        329.3,
+        119.6
       ],
       "SO": [
         493.5,
-        332.4
+        332.4,
+        124.6
       ],
       "SZ": [
         418.5,
-        277.1
+        277.1,
+        107.7
       ],
       "TG": [
         433.2,
-        298.0
+        298.0,
+        115.9
       ],
       "TI": [
         603.6,
-        418.4
+        418.4,
+        153.2
       ],
       "UR": [
         377.7,
-        241.2
+        241.2,
+        96.2
       ],
       "VD": [
         543.5,
-        382.1
+        382.1,
+        146.3
       ],
       "VS": [
         460.9,
-        310.1
+        310.1,
+        116.5
       ],
       "ZG": [
         324.9,
-        234.7
+        234.7,
+        90.7
       ],
       "ZH": [
         477.0,
-        333.8
+        333.8,
+        129.9
       ]
     }
   },
@@ -116,10 +143,26 @@
     "source": "https://www.priminfo.admin.ch/downloads/gesamtbericht_eu-2027.pdf",
     "sha256": "96b9e434c60f0d4687f995eb9c7f145ea3180c853ddf5bd4622f82a8367e22fa",
     "page": 9,
-    "basis": "Median der 13 Versicherer, ohne Unfall; Erwachsene und junge Erwachsene",
+    "basis": "Median der 13 Tarife ohne Unfall in CHF pro Monat für Erwachsene ab 26, junge Erwachsene von 19 bis 25 sowie Kinder bis 18 Jahre, ohne Mehrkinderrabatt",
     "premiums": [
       447.4,
-      429.2
-    ]
+      429.2,
+      139.7
+    ],
+    "childTariffs": {
+      "Agrisano": 153.9,
+      "Aquilana": 142.3,
+      "Assura": 146.7,
+      "Concordia": 134.1,
+      "CSS": 169.8,
+      "Helsana": 99.5,
+      "KPT": 131.1,
+      "Mutuel": 125.6,
+      "ÖKK": 122.2,
+      "Sanitas": 139.7,
+      "Swica": 93.7,
+      "Visana": 230.5,
+      "Vivao Sympany": 211.2
+    }
   }
 }

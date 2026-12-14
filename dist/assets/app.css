@@ -251,6 +251,15 @@ summary{display:flex;align-items:center;justify-content:space-between;gap:15px;c
  .print-only .budget-report .report-basis{font-size:8.5pt;margin-top:4mm}
  .print-only .budget-report .report-basis td{white-space:normal}
  .budget-report .report-footer{font-size:8pt;border-top:.5pt solid #aaa;padding-top:2mm;margin-top:4mm}
+ /* Leave room for preview notes and a third job without shrinking type. */
+ .print-only .report-overview .report-header{padding-bottom:2mm;margin-bottom:2mm}
+ .print-only .report-overview .report-subtitle{margin-bottom:1mm}
+ .print-only .budget-report .report-overview h2{margin:3mm 0 1.5mm}
+ .print-only .budget-report .report-overview .report-table{margin-bottom:2mm}
+ .print-only .budget-report .report-overview .report-table :is(th,td){padding-block:1.15mm}
+ .print-only .budget-report .report-overview .report-note{margin:1.5mm 0 2mm}
+ .print-only .budget-report .report-overview .report-basis{margin-top:2mm}
+ .print-only .budget-report .report-overview .report-footer{margin-top:2mm}
  .budget-report .report-page{break-before:page}
  .budget-report .report-ledger-pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6mm}
  .budget-report .report-ledger-pair>section{break-inside:avoid;min-width:0}

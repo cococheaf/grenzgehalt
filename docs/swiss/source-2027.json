@@ -1,9 +1,18 @@
 {
   "year": 2027,
-  "verified": "2026-12-13",
+  "verified": "2026-12-14",
   "index": "https://www.estv.admin.ch/de/quellensteuertarife-import-in-lohnbuchhaltungssysteme",
   "record_format": "https://www.estv.admin.ch/dam/de/sd-web/RstQtKFUkAUH/qst-tarife-recordformate-loehne-2027-de.pdf",
   "cantons": {
+    "AG": {
+      "source": "https://www.estv2.admin.ch/qst/2027/loehne/tar27ag.zip",
+      "sha256": "3822b527a50bf22ff72cece5b3a83c368c0bad3de7a284069526bc78f8b6f94b",
+      "source_records": 19500,
+      "tariffs": 78,
+      "compressed_rows": 7345,
+      "created": "20261207",
+      "bytes": 29849
+    },
     "AI": {
       "source": "https://www.estv2.admin.ch/qst/2027/loehne/tar27ai.zip",
       "sha256": "b335753e4f41dc2cc57c1dc984824500c8256c8241f3d8dc446cebd98d920916",
@@ -21,6 +30,15 @@
       "compressed_rows": 39670,
       "created": "20261202",
       "bytes": 208881
+    },
+    "BE": {
+      "source": "https://www.estv2.admin.ch/qst/2027/loehne/tar27be.zip",
+      "sha256": "496b80972feedc98fc69bd78aeece1b2aa8025491f52eb66e0ecb0c6ef27c5a5",
+      "source_records": 97578,
+      "tariffs": 78,
+      "compressed_rows": 83662,
+      "created": "20261210",
+      "bytes": 461757
     },
     "BS": {
       "source": "https://www.estv2.admin.ch/qst/2027/loehne/tar27bs.zip",
@@ -57,6 +75,15 @@
       "compressed_rows": 39452,
       "created": "20261130",
       "bytes": 221533
+    },
+    "GR": {
+      "source": "https://www.estv2.admin.ch/qst/2027/loehne/tar27gr.zip",
+      "sha256": "82cb1ba8531cf3ac0354ebd0eb39c2e07b94e5707fa1b0c6d4b372487a655c67",
+      "source_records": 42198,
+      "tariffs": 78,
+      "compressed_rows": 29068,
+      "created": "20261109",
+      "bytes": 155853
     },
     "JU": {
       "source": "https://www.estv2.admin.ch/qst/2027/loehne/tar27ju.zip",
@@ -121,6 +148,15 @@
       "created": "20261126",
       "bytes": 508517
     },
+    "TI": {
+      "source": "https://www.estv2.admin.ch/qst/2027/loehne/tar27ti.zip",
+      "sha256": "a5623e6f76df046fc44b855f7fcb777c59945ad9eb9c21237288fe3595d39116",
+      "source_records": 77844,
+      "tariffs": 39,
+      "compressed_rows": 12197,
+      "created": "20261210",
+      "bytes": 46665
+    },
     "UR": {
       "source": "https://www.estv2.admin.ch/qst/2027/loehne/tar27ur.zip",
       "sha256": "2803c0bef04bc658fde0b2d3eeb467449bf1ca85d6274172286e803680f5111c",
@@ -129,6 +165,15 @@
       "compressed_rows": 66591,
       "created": "20261201",
       "bytes": 372745
+    },
+    "VD": {
+      "source": "https://www.estv2.admin.ch/qst/2027/loehne/tar27vd.zip",
+      "sha256": "879f0e720b4c87de377667c0801482ad84782c0f2809d12295238651ca333555",
+      "source_records": 17849,
+      "tariffs": 39,
+      "compressed_rows": 17844,
+      "created": "20261113",
+      "bytes": 95101
     },
     "VS": {
       "source": "https://www.estv2.admin.ch/qst/2027/loehne/tar27vs.zip",
