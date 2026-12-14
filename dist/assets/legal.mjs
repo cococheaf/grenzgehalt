@@ -1,6 +1,6 @@
 const address = document.querySelector('[data-operator]');
 try {
-  const theme = localStorage.getItem('grenzgehalt.theme');
+  const theme = localStorage.getItem('grenzgehalt.theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
   if (['light', 'dark'].includes(theme)) document.documentElement.dataset.theme = theme;
   const size = localStorage.getItem('grenzgehalt.textSize');
   if (['100', '115', '130', '150'].includes(size)) document.documentElement.dataset.textSize = size;

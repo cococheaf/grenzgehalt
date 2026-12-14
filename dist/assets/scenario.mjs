@@ -1,8 +1,8 @@
-import { planningDefaults, foreignPlanningKeys, estimatedSwissPension, suggestedLocalPremium, liPublicWithholding } from './planning.mjs?v=4.26.1';
-import { TAX, taxForYear, calculationNotes } from './tax-data.mjs?v=4.26.1';
-import { parseNumber } from './numbers.mjs?v=4.26.1';
-import { calculateLI, calculateCH, calculateAT, round } from './calculator.mjs?v=4.26.1';
-import { CANTONS, swissAnnualSource } from './swiss.mjs?v=4.26.1';
+import { planningDefaults, foreignPlanningKeys, estimatedSwissPension, suggestedLocalPremium, liPublicWithholding } from './planning.mjs?v=4.26.2';
+import { TAX, taxForYear, calculationNotes } from './tax-data.mjs?v=4.26.2';
+import { parseNumber } from './numbers.mjs?v=4.26.2';
+import { calculateLI, calculateCH, calculateAT, round } from './calculator.mjs?v=4.26.2';
+import { CANTONS, swissAnnualSource } from './swiss.mjs?v=4.26.2';
 export const COUNTRIES=Object.freeze({li:{name:'Liechtenstein',code:'LI'},ch:{name:'Schweiz',code:'CH'}});
 export const MODEL=Object.freeze({version:'2027.3',pension:.065,pensionEntry:14700,nbu:1,ktg:.5,health:TAX.healthMonthly,subsidy:TAX.li.healthEmployerMonthly,chPensionEntry:22680});
 export const defaults=Object.freeze({

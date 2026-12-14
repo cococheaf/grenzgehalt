@@ -1,4 +1,4 @@
-import { taxForYear } from './tax-data.mjs?v=4.26.1';
+import { taxForYear } from './tax-data.mjs?v=4.26.2';
 
 // Optional planning parameters leave earlier saved scenarios on their original model.
 export const planningDefaults = Object.freeze({

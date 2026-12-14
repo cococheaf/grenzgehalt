@@ -1,5 +1,5 @@
-import { swissTariffYear } from './tax-data.mjs?v=4.26.1';
-import { round } from './calculator.mjs?v=4.26.1';
+import { swissTariffYear } from './tax-data.mjs?v=4.26.2';
+import { round } from './calculator.mjs?v=4.26.2';
 export const CANTONS=Object.freeze({AG:'Aargau',AI:'Appenzell Innerrhoden',AR:'Appenzell Ausserrhoden',BE:'Bern',BL:'Basel-Landschaft',BS:'Basel-Stadt',FR:'Freiburg',GE:'Genf',GL:'Glarus',GR:'Graubünden',JU:'Jura',LU:'Luzern',NE:'Neuenburg',NW:'Nidwalden',OW:'Obwalden',SG:'St. Gallen',SH:'Schaffhausen',SO:'Solothurn',SZ:'Schwyz',TG:'Thurgau',TI:'Tessin',UR:'Uri',VD:'Waadt',VS:'Wallis',ZG:'Zug',ZH:'Zürich'});
 export const ANNUAL_CANTONS=Object.freeze(['FR','GE','TI','VD','VS']);
 export async function decodeSwissTariff(packed,{year,canton}={}){

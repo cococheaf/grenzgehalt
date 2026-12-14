@@ -283,7 +283,7 @@ summary{display:flex;align-items:center;justify-content:space-between;gap:15px;c
  .optional-panel,.is-comparison .data-block .optional-panel{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));row-gap:.5rem;column-gap:1.5rem}
  .optional-panel>:not(.field){grid-column:1/-1}
  .optional-panel>.field-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));row-gap:.5rem;column-gap:1.5rem}
- :is(.base-grid,.dependent-grid,.field-grid,.optional-panel)>.field:has(>.field-support),.is-comparison .data-block .optional-panel>.field:has(>.field-support){display:grid;grid-template-rows:subgrid;grid-row:span 3;margin:0;min-width:0;row-gap:.5rem;align-self:stretch}
+ :is(.base-grid,.dependent-grid,.field-grid,.optional-panel)>.field,.is-comparison .data-block .optional-panel>.field{display:grid;grid-template-rows:subgrid;grid-row:span 3;margin:0;min-width:0;row-gap:.5rem;align-self:stretch}
  :is(.base-grid,.dependent-grid,.field-grid,.optional-panel)>.field>label{margin:0;line-height:1.5;align-self:end}
  .field>.field-support{min-width:0;padding-bottom:1rem}
  .field-support>.field-help:first-child{margin-top:0}
@@ -311,11 +311,13 @@ summary{display:flex;align-items:center;justify-content:space-between;gap:15px;c
  .text-size-control>span{line-height:1.4}
 }
 @media screen{
- .data-block .field:has(>.field-support){display:grid;grid-template-rows:subgrid;grid-row:span 3;min-width:0;row-gap:.5rem;margin:0;align-self:stretch}
+ .data-block .field-grid>[data-li-planning]{display:contents}
+ .data-block .field-grid .field,.data-block .optional-panel>.field,.data-block .field:has(>.field-support){display:grid;grid-template-rows:subgrid;grid-row:span 3;min-width:0;row-gap:.5rem;margin:0;align-self:stretch}
+ .data-block :is(.field-grid,.optional-panel) .field>.field-help{margin-top:0;padding-bottom:1rem}
  .data-block .field>label{margin:0;line-height:1.5;align-self:end}
  .optional-panel>.field-grid{display:contents}
  .exact-panel>.field:has(#li-rounding),.exact-panel>.field:has(#contribution-unit),.foreign-settings[data-country=ch] .exact-panel>.field:has(#contribution-unit){grid-column:auto}
- #calculator-form .field>input:not([type=checkbox]):not([type=radio]){height:3.25rem;min-height:3.25rem;padding-top:.65rem;padding-bottom:.65rem;line-height:1.5}
+ #calculator-form .field>input:not([type=checkbox],[type=radio]){height:auto;min-height:3.25rem;padding-top:.65rem;padding-bottom:.65rem;line-height:1.5}
  .header-actions .year-chip{height:2.75rem;display:flex;align-items:center}
 }
 @media screen and (max-width:50rem){.header-actions .year-chip{display:none}}

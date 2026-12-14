@@ -1,5 +1,5 @@
-import { defaults } from './scenario.mjs?v=4.26.1';
-import { parseNumber } from './numbers.mjs?v=4.26.1';
+import { defaults } from './scenario.mjs?v=4.26.2';
+import { parseNumber } from './numbers.mjs?v=4.26.2';
 
 // Presentation groups reuse the existing inputs and their neutral values.
 // No separate salary, tax or contribution calculation is introduced here.

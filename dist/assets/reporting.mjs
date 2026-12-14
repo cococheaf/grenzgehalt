@@ -1,7 +1,7 @@
-import { taxForYear } from './tax-data.mjs?v=4.26.1';
-import { WORK_COUNTRIES } from './country-workspace.mjs?v=4.26.1';
-import { annualBudgetParts,selectedPayment } from './payment-plan.mjs?v=4.26.1';
-import { round } from './calculator.mjs?v=4.26.1';
+import { taxForYear } from './tax-data.mjs?v=4.26.2';
+import { WORK_COUNTRIES } from './country-workspace.mjs?v=4.26.2';
+import { annualBudgetParts,selectedPayment } from './payment-plan.mjs?v=4.26.2';
+import { round } from './calculator.mjs?v=4.26.2';
 
 const nf=new Intl.NumberFormat('de-AT',{minimumFractionDigits:2,maximumFractionDigits:2});
 const esc=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));

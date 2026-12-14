@@ -351,6 +351,108 @@ test('age','LI- und CH-Altersgrenzen und die AVAB-Grenze wechseln mit dem Steuer
   assert.match(await h.text('#local-health-estimate'),/139,70/);
 });
 
+test('keyboard','Menü, Teilen und Budget behalten eine sinnvolle Tab-Reihenfolge', async ({p,el,click,exportMenu})=>{
+  const focused = selector => p.waitForFunction(s=>document.activeElement?.matches(s), selector);
+  await el('.hero-jump').press('Enter');
+  await focused('#results-panel');
+  await p.keyboard.press('Tab');
+  await focused('#budget-currency');
+  await exportMenu();
+  await focused('#report-detail');
+  await p.keyboard.press('Tab');
+  await focused('#print-button');
+  await p.keyboard.press('ArrowDown');
+  await focused('#csv-button');
+  await el('#import-button').press('Tab');
+  assert.equal(await el('#export-menu').isVisible(),false);
+  await exportMenu();
+  await click('#share-button');
+  await p.keyboard.press('Escape');
+  await focused('#export-toggle');
+  await click('#guide-open');
+  await p.keyboard.press('Control+p');
+  await p.keyboard.press('Meta+p');
+  assert.equal(await p.locator('dialog[open]').count(),1);
+  assert.ok(await el('#guide-dialog').isVisible());
+  await click('#guide-next');
+  await focused('#results-panel');
+});
+
+test('responsive','Navigation, Export und Länder bleiben beim Skalieren und Drehen erreichbar',async ({p,el,click,select,exportMenu})=>{
+  await select('#tax-year','2027');
+  await click('#option-planning');
+  await click('#option-commute');
+  const fit = async (width,size)=>{
+    await select('#text-size',String(size));
+    await p.setViewportSize({width,height:800});
+    const layout = await p.evaluate(()=>{
+      const rect = s=>document.querySelector(s).getBoundingClientRect();
+      const nav = [...document.querySelectorAll('nav [data-view="compare"]')].filter(e=>e.offsetWidth);
+      const a=rect('#page-title'), b=rect('.hero-readout');
+      return {
+        navigation:nav.length,
+        header:!rect('.mobile-nav').height||rect('.mobile-nav').top>=rect('.header-inner').bottom-1,
+        title:a.right<=b.left+1||a.bottom<=b.top+1,
+        page:document.documentElement.scrollWidth<=innerWidth+1,
+        amounts:[...document.querySelectorAll('.pay-amount')].every(e=>e.offsetHeight<=parseFloat(getComputedStyle(e).lineHeight)+1)
+      };
+    });
+    assert.deepEqual(layout,{navigation:1,header:true,title:true,page:true,amounts:true},width+' px bei '+size+' %');
+  };
+  for (const [width,size] of [[320,150],[390,100],[820,150],[1130,115],[1280,100],[390,115]]){
+    await fit(width,size);
+    await exportMenu();
+    const box=await el('#export-menu').boundingBox();
+    assert.ok(box.x>=0&&box.x+box.width<=width+1,'Exportmenü abgeschnitten');
+    await p.keyboard.press('Escape');
+  }
+  await click('nav [data-view=compare]:visible');
+  await fit(768,150);
+  await fit(320,150);
+  await click('nav [data-view=method]:visible');
+  assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+});
+
+test('align','Länderspezifische Eingaben teilen dieselbe Grundlinie und zeigen den gewählten Text',async ({p,main,ready,click,select})=>{
+  const row=async ids=>{
+    const boxes=await p.evaluate(list=>list.map(id=>{
+      const el=document.getElementById(id);
+      const {top,height}=el.getBoundingClientRect();
+      return {id,top,height,visible:el.tagName!=='SELECT'||el.nextElementSibling?.textContent===el.selectedOptions[0].label};
+    }),ids);
+    assert.ok(boxes.every(b=>b.visible&&b.height>0&&Math.abs(b.top-boxes[0].top)<1&&Math.abs(b.height-boxes[0].height)<1),JSON.stringify(boxes));
+  };
+  await click('#option-planning');
+  await row(['plan-pensionAge','plan-liEmployer','plan-liWorkload']);
+  await main('ch'); await ready();
+  await select('#ch-canton','BE'); await ready();
+  await row(['plan-chResidence','ch-canton','ch-tariff','ch-children']);
+  await row(['li-annual','li-payments','health-type']);
+  await select('#health-type','local');
+  await row(['li-annual','li-payments','health-type']);
+});
+
+test('focus','Schweizer Tarif im Dreiervergleich lädt ohne Fokusverlust nach',async ({net,p,third,el})=>{
+  let finish;
+  net.tariffDelay=new Promise(resolve=>{finish=resolve;});
+  try {
+    await third();
+    await el('#compare-three').focus();
+  } finally { finish(); }
+  await p.locator('.budget-lane').nth(2).waitFor();
+  assert.ok(await el('#compare-three').evaluate(e=>e===document.activeElement));
+});
+
+test('validation','Fehlendes Hauptangebot lässt sich aus dem Vergleich korrigieren',async ({fill,view,el,click,text})=>{
+  await fill('#li-annual','abc');
+  await view('compare');
+  assert.match(await text('#validation'),/Liechtenstein/);
+  await click('.results-empty [data-view="calculator"]');
+  assert.ok(await el('#li-annual').isVisible());
+  await fill('#li-annual','95000');
+  assert.ok(await el('.budget-sheet').isVisible());
+});
+
 const ids = process.argv.slice(2);
 const selected = tests.filter(t => !ids.length || ids.includes(t.id));
 assert.ok(selected.length && ids.every(id => tests.some(t => t.id === id)), 'Bekannte Tests: '+tests.map(t=>t.id).join(', '));

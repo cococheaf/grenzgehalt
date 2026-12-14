@@ -1,4 +1,4 @@
-import { taxForYear } from './tax-data.mjs?v=4.26.1';
+import { taxForYear } from './tax-data.mjs?v=4.26.2';
 
 export const cents=n=>Math.round((n+Number.EPSILON)*100)/100;
 export function payrollRound(value,step=.01){

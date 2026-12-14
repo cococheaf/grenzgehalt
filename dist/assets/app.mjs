@@ -1,22 +1,22 @@
-import { buildReport, renderReport, renderOverviewTable, renderLedgerTable, reportCsv } from './reporting.mjs?v=4.26.1';
-import { WORK_COUNTRIES, comparisonCountries, selectedCountries, switchPrimary, restoreCountryProfiles, countryInputs, calculateCountry, pairSummary, buildCountryComparison } from './country-workspace.mjs?v=4.26.1';
-import { buildComparisonTimeline } from './comparison-timeline.mjs?v=4.26.1';
-import { buildSalaryTimeline, buildAustrianTimeline, MONTHS, PAYDAY_NOTE } from './salary-timeline.mjs?v=4.26.1';
-import { OPTIONAL_FIELDS, optionalValues, hasOptionalValues, withoutOptionalValues } from './input-options.mjs?v=4.26.1';
-import { createRateController, FX_CACHE_KEY } from './exchange-rate.mjs?v=4.26.1';
-import { parseNumber } from './numbers.mjs?v=4.26.1';
-import { round, tariff } from './calculator.mjs?v=4.26.1';
-import { taxForYear, swissTariffYear, SOURCES, SOURCES_2027 } from './tax-data.mjs?v=4.26.1';
-import { MODEL, COUNTRIES, EXACT_FIELDS, PROFILE_KEYS, exactFieldMeta, exactDisplayValue, exactFieldActive, profileFrom, sanitizeProfiles, defaults, annualGross, insuredSalary, convertGross, mergePayrollInputs, readInputs, readSnapshotInputs, sanitizeState, calculateScenario } from './scenario.mjs?v=4.26.1';
-import { liechtensteinPayslip, PAYSLIP_NOTE } from './payslip.mjs?v=4.26.1';
-import { CANTONS, decodeSwissTariff } from './swiss.mjs?v=4.26.1';
-import { displayPeriod, oppositePeriod } from './period.mjs?v=4.26.1';
-import { buildPaymentPlans, selectedPayment, paymentDifference, comparisonSummary, annualBudgetParts, PAYMENT_NOTE } from './payment-plan.mjs?v=4.26.1';
+import { buildReport, renderReport, renderOverviewTable, renderLedgerTable, reportCsv } from './reporting.mjs?v=4.26.2';
+import { WORK_COUNTRIES, comparisonCountries, selectedCountries, switchPrimary, restoreCountryProfiles, countryInputs, calculateCountry, pairSummary, buildCountryComparison } from './country-workspace.mjs?v=4.26.2';
+import { buildComparisonTimeline } from './comparison-timeline.mjs?v=4.26.2';
+import { buildSalaryTimeline, buildAustrianTimeline, MONTHS, PAYDAY_NOTE } from './salary-timeline.mjs?v=4.26.2';
+import { OPTIONAL_FIELDS, optionalValues, hasOptionalValues, withoutOptionalValues } from './input-options.mjs?v=4.26.2';
+import { createRateController, FX_CACHE_KEY } from './exchange-rate.mjs?v=4.26.2';
+import { parseNumber } from './numbers.mjs?v=4.26.2';
+import { round, tariff } from './calculator.mjs?v=4.26.2';
+import { taxForYear, swissTariffYear, SOURCES, SOURCES_2027 } from './tax-data.mjs?v=4.26.2';
+import { MODEL, COUNTRIES, EXACT_FIELDS, PROFILE_KEYS, exactFieldMeta, exactDisplayValue, exactFieldActive, profileFrom, sanitizeProfiles, defaults, annualGross, insuredSalary, convertGross, mergePayrollInputs, readInputs, readSnapshotInputs, sanitizeState, calculateScenario } from './scenario.mjs?v=4.26.2';
+import { liechtensteinPayslip, PAYSLIP_NOTE } from './payslip.mjs?v=4.26.2';
+import { CANTONS, decodeSwissTariff } from './swiss.mjs?v=4.26.2';
+import { displayPeriod, oppositePeriod } from './period.mjs?v=4.26.2';
+import { buildPaymentPlans, selectedPayment, paymentDifference, comparisonSummary, annualBudgetParts, PAYMENT_NOTE } from './payment-plan.mjs?v=4.26.2';
 
-import { liFamilyEstimate, suggestedLocalPremium } from './planning.mjs?v=4.26.1';
-import { shareHash, readShareHash } from './share.mjs?v=4.26.1';
+import { liFamilyEstimate, suggestedLocalPremium } from './planning.mjs?v=4.26.2';
+import { shareHash, readShareHash } from './share.mjs?v=4.26.2';
 
-const APP_VERSION='4.26.1';
+const APP_VERSION='4.26.2';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const form=$('#calculator-form'), result=$('#result-content');
 const integer=new Intl.NumberFormat('de-AT',{maximumFractionDigits:0});
@@ -109,7 +109,7 @@ async function ensureSwissTariff(canton,year=Number(rawState().taxYear)){
   let entry=swissCache.get(key);if(entry?.data)return entry.data;if(entry?.error)throw entry.error;if(entry?.promise)return entry.promise;
   const retry=swissRetries.get(key);
   entry={};swissCache.set(key,entry);
-  entry.promise=import(`./ch-tariffs-${tariffYear===2026?'':tariffYear+'-'}${canton.toLowerCase()}.mjs?v=4.26.1${retry?'&retry='+retry:''}`).then(m=>decodeSwissTariff(m.default,{year:tariffYear,canton})).then(data=>{entry.data=data;return data;}).catch(error=>{entry.error=error;throw error;});return entry.promise;
+  entry.promise=import(`./ch-tariffs-${tariffYear===2026?'':tariffYear+'-'}${canton.toLowerCase()}.mjs?v=4.26.2${retry?'&retry='+retry:''}`).then(m=>decodeSwissTariff(m.default,{year:tariffYear,canton})).then(data=>{entry.data=data;return data;}).catch(error=>{entry.error=error;throw error;});return entry.promise;
 }
 
 const rateController=createRateController({
@@ -136,6 +136,9 @@ function renderFxStatus(state){
 }
 function rawState(){const data={};for(const key of Object.keys(defaults)){const el=form.elements.namedItem(key);data[key]=el.type==='checkbox'?el.checked:el.value;}return data;}
 function applyState(data){const pair=selectedCountries(data.calculatorCountry||defaults.calculatorCountry,data.comparisonCountry||defaults.comparisonCountry);data={...data,calculatorCountry:pair.primary,comparisonCountry:pair.comparison};for(const [key,value] of Object.entries({...defaults,...data})){const el=form.elements.namedItem(key);if(!el)continue;if(el.type==='checkbox')el.checked=value===true;else el.value=String(value);}previousCalculatorCountry=form.elements.calculatorCountry.value;previousContributionUnit=form.elements.contributionUnit.value;syncSalaryPeriods();optionDrafts={};restoreInputOptions();}
+function dismissToast(){clearTimeout(toastTimer);$('#toast').classList.remove('visible');}
+document.addEventListener('pointerdown',dismissToast);
+document.addEventListener('keydown',dismissToast);
 function toast(message){clearTimeout(toastTimer);$('#toast').textContent=message;$('#toast').classList.add('visible');toastTimer=setTimeout(()=>$('#toast').classList.remove('visible'),5000);}
 function persist(){
  if(!$('#remember').checked)return;
@@ -571,6 +574,12 @@ function renderResult(html){
   return (detail.closest('[data-country]')?.dataset.country||'main')+':'+path.join('/');
  };
  const active=document.activeElement;
+ let focusedControl=null;
+ if(result.contains(active)&&active.matches('button,input,select')){
+  if(active.id)focusedControl='#'+CSS.escape(active.id);
+  else if(active.hasAttribute('data-pay-month'))focusedControl='[data-pay-month="'+active.dataset.payMonth+'"]';
+  else if(active.name==='comparisonPeriod')focusedControl='[name="comparisonPeriod"]:checked';
+ }
  const focusedDetails=active?.matches('summary')&&result.contains(active)?key(active.parentElement):null;
  const state=new Map([...result.querySelectorAll('details')].map(detail=>[key(detail),detail.open]));
  result.innerHTML=html;
@@ -579,6 +588,7 @@ function renderResult(html){
   if(state.has(id))detail.open=state.get(id);
   if(id===focusedDetails)detail.querySelector(':scope > summary')?.focus({preventScroll:true});
  }
+ if(focusedControl)result.querySelector(focusedControl)?.focus({preventScroll:true});
  syncDisclosureIcons(result);
 }
 
@@ -594,10 +604,35 @@ function syncHeroBudget(){
   : 'Sobald alle Angaben vorliegen';
 }
 
-function update(){syncCountryUi();syncExactMode();syncInputOptions();try{
+// Native selects keep their keyboard and touch behavior. The visible label can
+// wrap onto a second line when the selected option is wider than its column.
+function syncSelectLabels(container){
+ for(const select of container.querySelectorAll('.field select, .report-scope select')){
+  let display=select.parentElement.querySelector(':scope > .select-value');
+  if(!display){
+   const wrapper=document.createElement('span');
+   wrapper.className='select-control';
+   display=document.createElement('span');
+   display.className='select-value';
+   display.setAttribute('aria-hidden','true');
+   select.before(wrapper);
+   wrapper.append(select,display);
+  }
+  const value=select.selectedOptions[0]?.label||'';
+  if(display.textContent!==value)display.textContent=value;
+ }
+}
+
+function update(){
+ syncCountryUi();
+ syncExactMode();
+ syncInputOptions();
+ let calculating;
+ try{
  saveEditor();const raw=rawState(),countries=view==='compare'?countryOrder():[raw.calculatorCountry],jobs={};
  if(!(parseNumber(raw.fx,false)>0&&parseNumber(raw.fx,false)<=10))resultCurrency='EUR';
  const missing=countries.find(country=>{
+  calculating=country;
   const source=countryInputs(raw,countryProfiles,country);
   return parseNumber(country==='at'?source.atGross:source.liAnnual)===0;
  });
@@ -608,14 +643,16 @@ function update(){syncCountryUi();syncExactMode();syncInputOptions();try{
   updatePrint();return;
  }
  for(const country of countries){
+  calculating=country;
   const source=countryInputs(raw,countryProfiles,country),job=calculateCountry(raw,countryProfiles,country,{swissData:cachedSwissTariff(source)?.data});jobs[country]=job;
   if(job.pending){
-   last=null;$('#monthly-preview').textContent='Tarif wird geladen …';updatePrint();$('#validation').hidden=true;
+   last=null;$('#monthly-preview').textContent=$('#at-monthly-preview').textContent='Tarif wird geladen …';updatePrint();$('#validation').hidden=true;
    const canton=job.inputs.raw.chCanton,error=cachedSwissTariff(job.inputs.raw)?.error;
    result.innerHTML=error?'<div class="results-empty"><h2>CH-Tarif konnte nicht geladen werden.</h2><p>Bitte erneut versuchen oder eine bekannte Jahresquellensteuer eingeben.</p><button class="button button-primary" data-retry-swiss>Tarif erneut laden</button></div>':'<div class="results-empty" role="status"><h2>Schweizer Tarif wird geladen …</h2><p>'+esc(CANTONS[canton])+'. Deine Gehaltsdaten bleiben im Browser.</p></div>';
    if(!error)void ensureSwissTariff(canton,Number(job.inputs.raw.taxYear)).then(()=>update()).catch(()=>update());return;
   }
  }
+ calculating=null;
  const main=jobs[raw.calculatorCountry],edit=jobs[editorCountry()];if(edit)syncExactMode(edit.inputs);
  let thirdError='';
  if(view==='compare'&&threeWay){
@@ -634,8 +671,19 @@ function update(){syncCountryUi();syncExactMode();syncInputOptions();try{
  }
  last={...jobContext(main),byCountry:jobs,thirdError,comparisonTimeline:view==='compare'?buildCountryComparison(main,jobs[raw.comparisonCountry]):null};
  $('#monthly-preview').textContent=edit&&edit.country!=='at'?eur(edit.plan.regular.available):'—';$('#at-monthly-preview').textContent=edit?.country==='at'?eur(edit.plan.regular.available):'—';$('#validation').hidden=true;$('#validation').textContent='';result.classList.remove('stale-results');renderResult(yearNotice()+(view==='compare'?renderCompare():renderCalculator()));updatePrint();persist();
-}catch(error){last=null;$('#monthly-preview').textContent='Angaben ergänzen';$('#at-monthly-preview').textContent='Angaben ergänzen';$('#validation').textContent=error.message;$('#validation').hidden=false;result.classList.remove('stale-results');result.innerHTML='<div class="results-empty"><h2>Ergänze deine Angaben.</h2><p>Nach der Korrektur wird das Budget automatisch neu berechnet.</p></div>';updatePrint();}
- finally{syncHeroBudget();}
+ }catch(error){
+  last=null;
+  $('#monthly-preview').textContent=$('#at-monthly-preview').textContent='Angaben ergänzen';
+  const returnToMain=view==='compare'&&calculating===rawState().calculatorCountry;
+  $('#validation').textContent=(view==='compare'&&calculating?countryName(calculating)+' · ':'')+error.message;
+  $('#validation').hidden=false;
+  result.classList.remove('stale-results');
+  result.innerHTML=`<div class="results-empty"><h2>Ergänze deine Angaben.</h2><p>Nach der Korrektur wird das Budget automatisch neu berechnet.</p>${returnToMain?'<button class="button button-primary" data-view="calculator">Hauptangebot bearbeiten</button>':''}</div>`;
+  updatePrint();
+ }finally{
+  syncHeroBudget();
+  syncSelectLabels(form);
+ }
 }
 
 function changeView(next,scroll=false){
@@ -651,7 +699,7 @@ function changeView(next,scroll=false){
   switchEditor(editorCountry());syncInputVisibility();
   $('#page-title').innerHTML=view==='compare'?'Angebote <span>im Budgetcheck.</span>':view==='method'?'Die Regeln <span>hinter den Zahlen.</span>':view==='help'?'Hilfe für <span>deine Rechnung.</span>':'Dein Gehalt.<br><span>Dein Spielraum.</span>';
   $('#page-subtitle').textContent=view==='compare'?'Stell deine Angebote nach Abgaben und Kosten gegenüber und prüfe, wann dir das Geld zur Verfügung steht.':view==='method'?'Hier findest du die amtlichen Quellen, die angesetzten Werte und die Annahmen des Rechners.':view==='help'?'Von der Bruttoeingabe zum Monatsbudget, zum Angebotsvergleich und zum Export.':'Schätze dein verfügbares Budget nach Steuern, Versicherung und eigenen Kosten.';
-  restoreInputOptions();history.replaceState(null,'',view==='calculator'?location.pathname:`#${view}`);update();syncDisclosureIcons();if(scroll)window.scrollTo({top:0,behavior:'smooth'});
+  restoreInputOptions();history.replaceState(null,'',view==='calculator'?location.pathname:`#${view}`);update();syncDisclosureIcons();if(scroll)window.scrollTo({top:0,behavior:scrollBehavior()});
 }
 function exportFilename(extension,full=reportDetail==='detailed'){
  const keys=last?reportCountries():[rawState().calculatorCountry];
@@ -833,7 +881,10 @@ function exportData(type){
  download(new Blob([csv],{type:'text/csv;charset=utf-8'}),exportFilename('csv'));toast(reportDetail==='detailed'?'Vollberechnung als CSV exportiert.':'Kompakte Übersicht als CSV exportiert.');
 }
 
-function closeMenu(){$('#export-menu').hidden=true;$('#export-toggle').setAttribute('aria-expanded','false');}
+function closeMenu(){
+ $('#export-menu').hidden=true;
+ $('#export-toggle').setAttribute('aria-expanded','false');
+}
 function scenarioSnapshot(){
  return {
   schema:'grenzgehalt/4',model:MODEL.version,year:Number(rawState().taxYear),view:view==='compare'?'compare':'calculator',
@@ -880,6 +931,7 @@ function applySnapshot(data){
 }
 
 const shareDialog=$('#share-dialog');
+shareDialog.addEventListener('close',()=>$('#export-toggle').focus({preventScroll:true}));
 $('#share-button').addEventListener('click',()=>{
  closeMenu();
  update();
@@ -933,6 +985,7 @@ function renderGuide(){
    ${guide.compare?guideSalary('other',guide.compare):'<p class="field-help">Wähle einen Arbeitsort, wenn du zwei Angebote gegenüberstellen möchtest.</p>'}
    ${guide.compare==='ch'?swissDetails:''}
   </fieldset>`;
+ syncSelectLabels(guideForm);
 }
 function saveGuideInputs(){
  const elements=guideForm.elements;
@@ -945,6 +998,14 @@ function saveGuideInputs(){
   guide.residence=elements.residence.value;
   guide.canton=elements.canton.value;
  }
+}
+function scrollBehavior(){
+ return matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth';
+}
+function showResult(){
+ const panel=$('#results-panel');
+ panel.focus({preventScroll:true});
+ panel.scrollIntoView({behavior:scrollBehavior(),block:'start'});
 }
 function applyGuide(){
  const raw=rawState(),profiles=savedProfiles(),state={...raw,calculatorCountry:guide.country,comparisonCountry:guide.compare||selectedCountries(guide.country,raw.comparisonCountry).comparison};
@@ -964,7 +1025,7 @@ function applyGuide(){
  example=false;
  guideDialog.close();
  changeView(guide.compare?'compare':'calculator');
- $('#results-panel').scrollIntoView({block:'start'});
+ showResult();
 }
 $('#guide-open').addEventListener('click',()=>{
  const raw=rawState(),profiles=savedProfiles(),swiss=countryInputs(raw,profiles,'ch');
@@ -976,12 +1037,14 @@ $('#guide-open').addEventListener('click',()=>{
  guide={country:raw.calculatorCountry,compare:view==='compare'?raw.comparisonCountry:'',residence:swiss.chResidence,canton:swiss.chCanton,salaries};
  renderGuide();
  guideDialog.showModal();
- $('#guide-main-gross').focus();
+ guideDialog.scrollTop=0;
+ const fits=guideDialog.scrollHeight<=guideDialog.clientHeight+1;
+ $(fits?'#guide-main-gross':'#guide-title').focus({preventScroll:true});
 });
 $('#guide-close').addEventListener('click',()=>guideDialog.close());
 guideForm.addEventListener('change',event=>{
  const {name,value,id}=event.target;
- if(name!=='country'&&name!=='compare')return;
+ if(name!=='country'&&name!=='compare'){syncSelectLabels(guideForm);return;}
  saveGuideInputs();
  guide[name]=value;
  if(guide.compare===guide.country)guide.compare='';
@@ -1048,14 +1111,42 @@ function resetWorkspace(useExample){
 }
 function exampleState(){resetWorkspace(true);}
 document.addEventListener('change',event=>{if(event.target.name==='comparisonPeriod'&&['monthly','annual'].includes(event.target.value)){comparisonPeriod=event.target.value;update();result.querySelector('[name="comparisonPeriod"]:checked')?.focus({preventScroll:true});}});
-document.addEventListener('click',event=>{const monthButton=event.target.closest('[data-pay-month]');if(monthButton&&last){selectedPayMonth=Number(monthButton.dataset.payMonth);for(const button of $$('[data-pay-month]')){const selected=Number(button.dataset.payMonth)===selectedPayMonth;button.classList.toggle('selected',selected);button.setAttribute('aria-pressed',String(selected));}$('#payday-detail').innerHTML=view==='compare'?comparisonMonthDetail():timelineMonthDetail();syncDisclosureIcons($('#payday-detail'));persist();}const nav=event.target.closest('[data-view]');if(nav){event.preventDefault();changeView(nav.dataset.view,true);}if(event.target.closest('[data-result]')){update();$('#results-panel').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth',block:'start'});}if(event.target.closest('[data-example]'))exampleState();if(event.target.closest('[data-reset-special]')){form.elements.specialOverride.checked=false;form.elements.exactSpecial.value='';example=false;update();toast('Sonderzahlungen werden wieder aus der Gehaltsanzahl berechnet.');}if(event.target.closest('[data-retry-swiss]')){for(const canton of [...swissCache.keys()])if(swissCache.get(canton)?.error){swissCache.delete(canton);swissRetries.set(canton,(swissRetries.get(canton)||0)+1);}update();}if(!event.target.closest('.export-wrap'))closeMenu();});
-$('#export-toggle').addEventListener('click',()=>{const open=$('#export-menu').hidden;$('#export-menu').hidden=!open;$('#export-toggle').setAttribute('aria-expanded',String(open));if(open)$('#report-detail').focus();});
-document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!$('#export-menu').hidden){closeMenu();$('#export-toggle').focus();}if(!$('#export-menu').hidden&&event.target.tagName!=='SELECT'&&['ArrowDown','ArrowUp'].includes(event.key)){event.preventDefault();const options=$$('#export-menu button');let i=options.indexOf(document.activeElement);i=(i+(event.key==='ArrowDown'?1:-1)+options.length)%options.length;options[i].focus();}});
-$('#report-detail').addEventListener('change',event=>{reportDetail=event.target.value==='detailed'?'detailed':'compact';updatePrint();});
+document.addEventListener('click',event=>{const monthButton=event.target.closest('[data-pay-month]');if(monthButton&&last){selectedPayMonth=Number(monthButton.dataset.payMonth);for(const button of $$('[data-pay-month]')){const selected=Number(button.dataset.payMonth)===selectedPayMonth;button.classList.toggle('selected',selected);button.setAttribute('aria-pressed',String(selected));}$('#payday-detail').innerHTML=view==='compare'?comparisonMonthDetail():timelineMonthDetail();syncDisclosureIcons($('#payday-detail'));persist();}const nav=event.target.closest('[data-view]');if(nav){event.preventDefault();changeView(nav.dataset.view,true);}if(event.target.closest('[data-result]')){update();showResult();}if(event.target.closest('[data-example]'))exampleState();if(event.target.closest('[data-reset-special]')){form.elements.specialOverride.checked=false;form.elements.exactSpecial.value='';example=false;update();toast('Sonderzahlungen werden wieder aus der Gehaltsanzahl berechnet.');}if(event.target.closest('[data-retry-swiss]')){for(const canton of [...swissCache.keys()])if(swissCache.get(canton)?.error){swissCache.delete(canton);swissRetries.set(canton,(swissRetries.get(canton)||0)+1);}update();}if(!event.target.closest('.export-wrap'))closeMenu();});
+$('#export-toggle').addEventListener('click',()=>{
+ const menu=$('#export-menu');
+ if(!menu.hidden){closeMenu();return;}
+ menu.hidden=false;
+ $('#export-toggle').setAttribute('aria-expanded','true');
+ $('#report-detail').focus({preventScroll:true});
+ menu.scrollIntoView({block:'nearest'});
+});
+const exportWrap=$('.export-wrap');
+syncSelectLabels(exportWrap);
+exportWrap.addEventListener('focusout',event=>{
+ // Safari doesn't focus buttons on pointer clicks. Let those clicks finish.
+ if(event.relatedTarget&&!exportWrap.contains(event.relatedTarget))closeMenu();
+});
+document.addEventListener('focusin',event=>{
+ if(!$('#export-menu').hidden&&!exportWrap.contains(event.target))closeMenu();
+});
+exportWrap.addEventListener('keydown',event=>{
+ if($('#export-menu').hidden)return;
+ if(event.key==='Escape'){
+  event.preventDefault();
+  closeMenu();
+  $('#export-toggle').focus();
+ }else if(event.target.matches('#export-menu button')&&['ArrowDown','ArrowUp'].includes(event.key)){
+  event.preventDefault();
+  const options=$$('#export-menu button');
+  const step=event.key==='ArrowDown'?1:-1;
+  options[(options.indexOf(event.target)+step+options.length)%options.length].focus();
+ }
+});
+$('#report-detail').addEventListener('change',event=>{reportDetail=event.target.value==='detailed'?'detailed':'compact';syncSelectLabels(exportWrap);updatePrint();});
 $('#csv-button').addEventListener('click',()=>requestSupportedExport('csv'));$('#json-button').addEventListener('click',()=>requestSupportedExport('json'));
 $('#print-button').addEventListener('click',()=>requestSupportedExport('print'));window.addEventListener('beforeprint',preparePrint);window.addEventListener('afterprint',restorePrintTitle);
-document.addEventListener('keydown',event=>{if(!event.defaultPrevented&&!$('.export-wrap').hidden&&(event.ctrlKey||event.metaKey)&&!event.altKey&&!event.shiftKey&&event.key.toLowerCase()==='p'){event.preventDefault();requestSupportedExport('print');}});
-$('#import-button').addEventListener('click',()=>{closeMenu();$('#import-file').click();});
+document.addEventListener('keydown',event=>{if(!event.defaultPrevented&&!$('#workbench-tools').hidden&&(event.ctrlKey||event.metaKey)&&!event.altKey&&!event.shiftKey&&event.key.toLowerCase()==='p'){event.preventDefault();if(!$('dialog[open]'))requestSupportedExport('print');}});
+$('#import-button').addEventListener('click',()=>{closeMenu();$('#export-toggle').focus({preventScroll:true});$('#import-file').click();});
 $('#import-file').addEventListener('change',async event=>{const file=event.target.files[0];if(!file)return;try{
   if(file.size>200000)throw new Error('Die JSON-Datei ist zu groß (maximal 200 KB).');
   const data=JSON.parse(await file.text());

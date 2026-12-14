@@ -1,7 +1,7 @@
-import { regularLIPayroll } from './payroll.mjs?v=4.26.1';
-import { round, tariff, calculateAT, swissRegionalContribution } from './calculator.mjs?v=4.26.1';
-import { taxForYear } from './tax-data.mjs?v=4.26.1';
-import { swissMonthlyTax } from './swiss.mjs?v=4.26.1';
+import { regularLIPayroll } from './payroll.mjs?v=4.26.2';
+import { round, tariff, calculateAT, swissRegionalContribution } from './calculator.mjs?v=4.26.2';
+import { taxForYear } from './tax-data.mjs?v=4.26.2';
+import { swissMonthlyTax } from './swiss.mjs?v=4.26.2';
 
 const sum=values=>round(values.reduce((a,b)=>a+b,0));
 const split=(total,weights)=>{
